@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Telepuz",
+  "short_name": "Telepuz",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#201735",
+  "theme_color": "#6652b4",
+  "icons": [
+    {
+      "src": "IMG_0755.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
