@@ -23,6 +23,18 @@ Deno.serve(async(req)=>{
  const f=await req.formData();action=String(f.get("action")||"publish");key=String(f.get("request_key")||"");body=String(f.get("text")||"");const file=f.get("photo");if(file instanceof File)photo=file;
  }else{const j=await req.json();action=j.action;key=j.request_key;body=j.text;}
  if(action==="history"){const r=await fetch(db+"?select=*&order=created_at.desc&limit=100",{headers:privileged});return r.ok?reply({ok:true,items:await r.json()}):reply({error:"History unavailable"},503);}
+ if(action==="announce"){
+ const release=await fetch("https://raw.githubusercontent.com/danilamosunov86/Telepuz/main/telegram-release.json",{cache:"no-store",signal:AbortSignal.timeout(10000)});
+ if(!release.ok)return reply({error:"Release manifest unavailable"},503);
+ const manifest=await release.json();
+ if(manifest.enabled!==true)return reply({ok:true,skipped:true});
+ if(typeof manifest.version!=="string"||!/^\d+\.\d+\.\d+$/.test(manifest.version)||typeof manifest.text!=="string")return reply({error:"Invalid release manifest"},503);
+ key="release:"+manifest.version;body="Telepuz "+manifest.version+"\n\n"+manifest.text;photo=null;action="publish";
+ const existing=await fetch(db+"?request_key=eq."+encodeURIComponent(key),{headers:privileged});
+ if(!existing.ok)return reply({error:"History unavailable"},503);
+ const previous=(await existing.json())[0];
+ if(previous)return reply({ok:true,skipped:true,publication:previous});
+ }else if(typeof key==="string"&&key.startsWith("release:"))return reply({error:"Use announce action"},400);
  if(action!=="publish"||typeof key!=="string"||! /^(manual:[0-9a-f-]{36}|release:[0-9]+\.[0-9]+\.[0-9]+)$/.test(key)||typeof body!=="string")return reply({error:"Invalid request"},400);
  if((!photo&&!body.trim())||body.length>(photo?1024:4096)|| (photo&&(photo.size===0||photo.size>10*1024*1024||!["image/jpeg","image/png"].includes(photo.type))))return reply({error:"Invalid text or photo"},400);
  if(photo&&key.startsWith("release:"))return reply({error:"Release must be text"},400);
