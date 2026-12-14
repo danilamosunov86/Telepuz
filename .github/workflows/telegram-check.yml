@@ -1,0 +1,13 @@
+name: Telegram login check
+on: push
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - shell: bash
+        run: |
+          url=https://wtphdkargxwapqhiktxt.supabase.co/functions/v1/telegram-login
+          curl -sS -X OPTIONS -i "$url" -H "Origin: https://danilamosunov86.github.io" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: apikey,content-type" | grep -i access-control
+          curl -sS --max-time 25 -H "Content-Type: application/json" https://wtphdkargxwapqhiktxt.supabase.co/functions/v1/telegram-login -d '{"action":"verify","phone":"+79001234567","code":"ABCDEFGHJKLM"}' | grep -F '"error":"invalid"'
+          curl -sS --max-time 25 -H "Content-Type: application/json" https://wtphdkargxwapqhiktxt.supabase.co/functions/v1/telegram-login -d '{"message":{}}' -H 'X-Telegram-Bot-Api-Secret-Token: invalid' | grep -F '"error":"denied"'
