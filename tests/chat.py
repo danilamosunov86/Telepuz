@@ -21,6 +21,28 @@ with sync_playwright() as pw:
  assert download.bounding_box()['width']<=375
  page.click('.apk-block summary')
  assert page.locator('.apk-block details p').first.is_visible()
+ # Test the outgoing invitation without actually sharing or texting anyone.
+ from urllib.parse import urlparse, parse_qs
+ home='https://danilamosunov86.github.io/Telepuz/'
+ page.evaluate("""async()=>{
+   me={id:'user',name:'Я'};tab=1;peer=null;
+   Object.defineProperties(navigator,{
+     share:{value:async data=>{window.shared=data.url}},
+     clipboard:{value:{writeText:async url=>{window.copied=url}}},
+     contacts:{value:{select:async()=>[{name:['Test'],tel:['+79000000000']}]}}
+   });
+   await render();
+ }""")
+ link=page.locator('.invite-panel a').first
+ assert link.inner_text()==home and link.get_attribute('href')==home
+ page.get_by_text('↗ Пригласить по ссылке',exact=True).click()
+ page.get_by_text('Копировать ссылку',exact=True).click()
+ assert page.evaluate('window.shared')==page.evaluate('window.copied')==home
+ page.get_by_text('＋ Из телефонной книги',exact=True).click()
+ sms=page.locator('.invite-panel a[href^="sms:"]').get_attribute('href')
+ assert parse_qs(urlparse(sms).query)['body']==['Присоединяйся к Telepuz! '+home]
+ page.evaluate('()=>{tab=0}')
+ print('Contacts invitation link, share, clipboard and SMS passed')
  page.evaluate("async()=>{me={id:'user',name:'Я'};peer={id:'other',name:'Никита',username:'nikita'};await render()}")
  page.locator('.composer > input').evaluate("el=>el.value='черновик'")
  assert page.locator('.edit-message').count()==1
