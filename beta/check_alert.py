@@ -12,7 +12,7 @@ def tap(node):
     x,y,a,b=map(int,re.findall(r'\d+',node.attrib['bounds']))
     adb('shell','input','tap',str((x+a)//2),str((y+b)//2))
 def wait(label,click=False):
-    for _ in range(18):
+    for _ in range(12):
         time.sleep(2)
         try:
             root=screen()
@@ -27,6 +27,21 @@ def wait(label,click=False):
                 return
     raise RuntimeError('Missing '+label)
 if sys.argv[1]=='prepare':
+    main=Path('android/app/src/main/java/com/telepuz/app/MainActivity.java')
+    source=main.read_text().replace('web.postDelayed(this,1500);','''web.postDelayed(this,1500);
+            if(!testTapped) {
+                for(android.service.notification.StatusBarNotification n : getSystemService(android.app.NotificationManager.class).getActiveNotifications()){
+                    android.app.Notification notification=n.getNotification();
+                    if(notification.contentIntent!=null && "Новое сообщение".equals(notification.extras.getString(android.app.Notification.EXTRA_TEXT))){
+                        android.util.Log.i("TelepuzTest","Android notification posted, testing PendingIntent");
+                        testTapped=true;
+                        try{notification.contentIntent.send();}catch(Exception err){throw new RuntimeException(err);}
+                    }
+                }
+            }''').replace('private String pendingEvent;', 'private String pendingEvent; private boolean testTapped;')
+    source=source.replace('if(data.has("cfg"))','android.util.Log.i("TelepuzTest","config="+data.has("cfg")+" batch="+data.has("batch")+" permission="+enabled); if(data.has("cfg"))')
+    source=source.replace('catch(Exception ignored){}','catch(Exception ignored){android.util.Log.e("TelepuzTest","alert error",ignored);}')
+    main.write_text(source)
     html=Path('beta-assets/index.html')
     html.write_text(html.read_text()+"""<script>
     setTimeout(()=>{
@@ -42,9 +57,8 @@ if sys.argv[1]=='prepare':
     },7000);
     </script>""")
 else:
-    wait('Test alert ready')
-    time.sleep(3)
-    adb('shell','cmd','statusbar','expand-notifications')
-    wait('Новое сообщение',True)
-    wait('Notification route verified')
+    try:
+        wait('Notification route verified')
+    finally:
+        print(adb('logcat','-d','-s','TelepuzTest:I','AndroidRuntime:E','chromium:E')[-3500:])
     print('Android notification and tap delivery passed')

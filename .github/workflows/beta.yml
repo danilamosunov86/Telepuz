@@ -75,6 +75,7 @@ jobs:
               (cd android && bash build-sdk.sh)
               adb uninstall com.telepuz.beta
               adb install -g out/Telepuz-test.apk
+              adb shell pm grant com.telepuz.beta android.permission.POST_NOTIFICATIONS
               adb shell am start -W -n com.telepuz.beta/.MainActivity
               python3 beta/check_alert.py verify
               exit 0
