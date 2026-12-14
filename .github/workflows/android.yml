@@ -56,7 +56,14 @@ jobs:
           df -h /home
           emulator -version
           adb start-server
-          echo no | avdmanager create avd -n telepuz -k "$image" --force
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd -n telepuz -k "$image" -d pixel_5 -p "$ANDROID_AVD_HOME/telepuz.avd" --force <<< "no"
+          if [[ ! -s "$ANDROID_AVD_HOME/telepuz.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\\npath=%s/telepuz.avd\\ntarget=android-35\\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/telepuz.ini"
+          fi
+          emulator -list-avds
           emulator -avd telepuz -no-window -no-audio -no-snapshot -no-boot-anim -gpu software -no-metrics -memory 2048 -partition-size 2048 -camera-back none -camera-front none &
           pid=$!
           trap 'adb emu kill || true' EXIT
