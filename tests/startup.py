@@ -140,5 +140,32 @@ with sync_playwright() as pw:
     page.get_by_role('button',name='Создать профиль',exact=True).wait_for()
     page.close()
     print('Phone availability, validation, cooldown, SMS verification and profile setup passed')
+    page=open_page(sdk)
+    press('Войти через Telegram')
+    assert page.get_by_role('link',name='Открыть @TelepuzOfficialBot').get_attribute('href')=='https://t.me/TelepuzOfficialBot?start=login'
+    page.get_by_label('Номер Telegram').fill('8 900 123 45 67')
+    tgcode=page.get_by_label('Код из Telegram')
+    tgcode.fill('123')
+    press('Подтвердить и войти')
+    page.get_by_text('Проверьте код из 12 символов.').wait_for()
+    def exchange(r):
+        data=r.request.post_data_json
+        assert data['phone']=='+79001234567' and data['action']=='verify'
+        r.fulfill(json={'token_hash':'fixture'} if data['code']=='ABCDE2345678' else {'error':'invalid'})
+    page.route('**/functions/v1/telegram-login',exchange)
+    tgcode.fill('ZZZZZZZZZZZZ')
+    press('Подтвердить и войти')
+    page.get_by_text('Проверьте номер и код.',exact=False).wait_for()
+    def login(r):
+        data=r.request.post_data_json
+        assert data['token_hash']=='fixture' and data['type']=='email'
+        r.fulfill(json={'access_token':'fresh','expires_in':3600,'refresh_token':'fixture2','token_type':'bearer','user':{'id':'demo'}})
+    page.route('**/auth/v1/verify*',login)
+    page.route('**/rest/v1/profiles*',lambda r:r.fulfill(json=[]))
+    tgcode.fill('abcde2 345678')
+    press('Подтвердить и войти')
+    page.get_by_role('button',name='Создать профиль',exact=True).wait_for()
+    page.close()
+    print('Telegram sign-in form and token exchange passed')
     browser.close()
     print('Stalled script timeout passed')
