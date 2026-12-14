@@ -1,7 +1,7 @@
 name: Telepuz chat UI
 on:
   push:
-    paths: ['index.html', 'tests/chat.py', '.github/workflows/chat.yml']
+    paths: ['index.html', 'tests/chat.py', 'tests/startup.py', 'vendor/**', '.github/workflows/chat.yml']
 permissions:
   contents: read
 jobs:
@@ -17,6 +17,7 @@ jobs:
           source "$RUNNER_TEMP/venv/bin/activate"
           pip install playwright==1.51.0
           python tests/chat.py
+          python tests/startup.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
