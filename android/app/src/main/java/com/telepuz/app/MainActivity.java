@@ -73,17 +73,24 @@ public final class MainActivity extends Activity {
                 view.setVisibility(View.VISIBLE);
                 retry.setVisibility(View.GONE);
                 if (!Site.trusted(url, false)) {
+                    android.util.Log.w("Telepuz", "Navigation blocked");
                     view.stopLoading();
                     showRetry();
                 }
             }
 
             @Override public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError error) {
-                if (req.isForMainFrame()) showRetry();
+                if (req.isForMainFrame()) {
+                    android.util.Log.w("Telepuz", "Network error " + error.getErrorCode());
+                    showRetry();
+                }
             }
 
             @Override public void onReceivedHttpError(WebView v, WebResourceRequest req, WebResourceResponse error) {
-                if (req.isForMainFrame()) showRetry();
+                if (req.isForMainFrame()) {
+                    android.util.Log.w("Telepuz", "HTTP " + error.getStatusCode());
+                    showRetry();
+                }
             }
         });
         web.setWebChromeClient(new WebChromeClient() {

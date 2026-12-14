@@ -64,7 +64,8 @@ jobs:
             printf 'avd.ini.encoding=UTF-8\\npath=%s/telepuz.avd\\ntarget=android-35\\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/telepuz.ini"
           fi
           emulator -list-avds
-          emulator -avd telepuz -no-window -no-audio -no-snapshot -no-boot-anim -gpu software -no-metrics -memory 2048 -partition-size 2048 -camera-back none -camera-front none &
+          dns=$(awk '/^nameserver / && $2 !~ /^127\./ {print $2;exit}' /run/systemd/resolve/resolv.conf /etc/resolv.conf 2>/dev/null || true)
+          emulator -dns-server "${dns:-8.8.8.8,8.8.4.4}" -avd telepuz -no-window -no-audio -no-snapshot -no-boot-anim -gpu software -no-metrics -memory 2048 -partition-size 2048 -camera-back none -camera-front none &
           pid=$!
           trap 'adb emu kill || true' EXIT
           for i in {1..80}; do
@@ -75,15 +76,26 @@ jobs:
           adb devices
           adb shell input keyevent 82
           adb install out/Telepuz-test.apk
+          curl -sS -o /dev/null -w 'Site HTTP %{http_code}\\n' https://danilamosunov86.github.io/Telepuz/
+          adb shell settings put global private_dns_mode off
+          for i in {1..15}; do
+            if adb shell ping -c 1 -W 1 danilamosunov86.github.io | grep -q PING; then break; fi
+            sleep 2
+          done
+          adb shell ping -c 1 -W 1 danilamosunov86.github.io || true
           adb shell am start -W -n com.telepuz.app/.MainActivity
           for i in {1..20}; do
             sleep 3
             adb shell uiautomator dump /sdcard/screen.xml || continue
             adb exec-out cat /sdcard/screen.xml > "$RUNNER_TEMP/screen.xml"
+            if grep -Fq 'ПОВТОРИТЬ' "$RUNNER_TEMP/screen.xml"; then
+              adb shell am force-stop com.telepuz.app
+              adb shell am start -W -n com.telepuz.app/.MainActivity
+            fi
             if grep -Fq 'Войти' "$RUNNER_TEMP/screen.xml"; then exit 0; fi
           done
           head -c 2500 "$RUNNER_TEMP/screen.xml" || true
-          adb logcat -d -s AndroidRuntime:E chromium:E
+          adb logcat -d -s AndroidRuntime:E chromium:E Telepuz:W
           exit 1
       - name: Sign release if a permanent key is configured
         if: github.ref == 'refs/heads/main'
