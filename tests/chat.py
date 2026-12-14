@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  page.screenshot(path='launch.png')
  page.wait_for_timeout(800)
  page.evaluate("async()=>{me={id:'user',name:'Я'};peer={id:'other',name:'Никита',username:'nikita'};await render()}")
- page.locator('.composer input').evaluate("el=>el.value='черновик'")
+ page.locator('.composer > input').evaluate("el=>el.value='черновик'")
  assert page.locator('.edit-message').count()==1
  page.click('.edit-message')
  assert page.locator('dialog textarea').input_value()=='Хорошо'
@@ -27,7 +27,7 @@ with sync_playwright() as pw:
  page.click('dialog button[type=submit]')
  page.wait_for_selector('.edited')
  assert page.locator('.mine .chat-body').inner_text()=='Встречаемся в 18:00'
- assert page.locator('.composer input').input_value()=='черновик'
+ assert page.locator('.composer > input').input_value()=='черновик'
  page.click('.edit-message')
  assert page.locator('dialog textarea').input_value()=='Встречаемся в 18:00'
  page.click('dialog button[type=button]')
