@@ -21,18 +21,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
       - name: Test navigation and build both variants
         working-directory: android
         run: |
           javac -d "$RUNNER_TEMP" app/src/main/java/com/telepuz/app/Site.java tests/SiteTest.java
           java -ea -cp "$RUNNER_TEMP" com.telepuz.app.SiteTest
-          gradle --no-daemon assembleDebug assembleRelease --stacktrace
-          mkdir -p ../out
-          cp app/build/outputs/apk/debug/app-debug.apk ../out/Telepuz-test.apk
-          cp app/build/outputs/apk/release/app-release-unsigned.apk ../out/Telepuz-unsigned.apk
+          bash build-sdk.sh
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/apksigner" verify --verbose ../out/Telepuz-test.apk
           "$tools/aapt" dump badging ../out/Telepuz-test.apk > "$RUNNER_TEMP/manifest.txt"
