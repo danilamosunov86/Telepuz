@@ -1,0 +1,11 @@
+name: Telepuz phone auth readiness
+on:
+  push:
+    branches: [phone-auth-readiness]
+permissions: {}
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsS --max-time 15 'https://wtphdkargxwapqhiktxt.supabase.co/auth/v1/settings' -H 'apikey: sb_publishable_1fnr1WIn5_ttDYuPDq0Iiw_Kfi-IGz1' | jq -c '{phone:.external.phone,sms_autoconfirm,disable_signup}'
