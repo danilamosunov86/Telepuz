@@ -1,0 +1,23 @@
+name: Check Telepuz startup dependency
+on:
+  push:
+    branches: [startup-sdk-check]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          npm pack --ignore-scripts @supabase/supabase-js@2.49.4 --silent
+          tar -xzf supabase-supabase-js-2.49.4.tgz
+          mkdir sdk
+          cp package/dist/umd/supabase.js sdk/
+          cp package/LICENSE* sdk/
+          curl -fsS 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js' -o cdn.js
+          cmp cdn.js sdk/supabase.js
+          sha256sum sdk/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk
+          path: sdk/
