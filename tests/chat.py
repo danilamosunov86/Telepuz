@@ -15,6 +15,12 @@ with sync_playwright() as pw:
  page.wait_for_timeout(800)
  page.screenshot(path='launch.png')
  page.wait_for_timeout(800)
+ download=page.locator('a.apk-download')
+ assert download.is_visible() and download.get_attribute('download')=='Telepuz.apk'
+ assert download.get_attribute('href')=='./downloads/Telepuz.apk'
+ assert download.bounding_box()['width']<=375
+ page.click('.apk-block summary')
+ assert page.locator('.apk-block details p').first.is_visible()
  page.evaluate("async()=>{me={id:'user',name:'Я'};peer={id:'other',name:'Никита',username:'nikita'};await render()}")
  page.locator('.composer > input').evaluate("el=>el.value='черновик'")
  assert page.locator('.edit-message').count()==1

@@ -1,0 +1,31 @@
+name: Verify public Telepuz APK
+on:
+  push:
+    branches: [main]
+    paths: ['downloads/Telepuz.apk', '.github/workflows/verify-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check published download and Android signature
+        run: |
+          site="https://danilamosunov86.github.io/Telepuz"
+          for attempt in {1..25}; do
+            if curl -fsS --max-time 15 "$site/?verify=$GITHUB_SHA" -o "$RUNNER_TEMP/page" &&
+              grep -Fq './downloads/Telepuz.apk' "$RUNNER_TEMP/page" &&
+              curl -fsS --max-time 30 "$site/downloads/Telepuz.apk" -o "$RUNNER_TEMP/Telepuz.apk" &&
+              cmp downloads/Telepuz.apk "$RUNNER_TEMP/Telepuz.apk"; then
+              sha256sum "$RUNNER_TEMP/Telepuz.apk"
+              "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$RUNNER_TEMP/Telepuz.apk"
+              exit 0
+            fi
+            sleep 12
+          done
+          exit 1
