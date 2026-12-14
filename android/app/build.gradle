@@ -1,0 +1,28 @@
+plugins {
+    id 'com.android.application' version '8.9.2'
+}
+
+android {
+    namespace 'com.telepuz.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.telepuz.app'
+        minSdk 26
+        targetSdk 35
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName '1.0.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.res.srcDir(layout.buildDirectory.dir('generated/telepuz'))
+}
+
+// Use the same image as the PWA, without modifying the website.
+tasks.register('copyLauncherIcon', Copy) {
+    from rootProject.file('../IMG_0755.png')
+    into layout.buildDirectory.dir('generated/telepuz/mipmap-nodpi')
+    rename { 'telepuz.png' }
+}
+tasks.named('preBuild').configure { dependsOn 'copyLauncherIcon' }
