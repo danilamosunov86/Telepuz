@@ -238,7 +238,10 @@ public final class MainActivity extends Activity {
                         org.json.JSONObject data=new org.json.JSONObject(value);
                         if(data.optBoolean("taken")&&pendingEvent==event)pendingEvent=null;
                         if(data.optBoolean("off"))AlertJob.reset(MainActivity.this);
-                        if(data.has("cfg"))AlertJob.configure(MainActivity.this,data.getJSONObject("cfg"));
+                        if(data.has("cfg")){
+                            try{AlertJob.configure(MainActivity.this,data.getJSONObject("cfg"));}
+                            catch(Exception problem){android.util.Log.w("Telepuz","Background alerts: "+problem.getClass().getSimpleName());}
+                        }
                         if(data.has("batch"))AlertJob.publish(MainActivity.this,data.getJSONObject("batch"));
                     }catch(Exception ignored){}
                 });

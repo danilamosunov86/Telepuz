@@ -60,5 +60,5 @@ else:
     try:
         wait('Notification route verified')
     finally:
-        print(adb('logcat','-d','-s','TelepuzTest:I','AndroidRuntime:E','chromium:E')[-3500:])
+        print(adb('logcat','-d','-s','TelepuzTest:I','AndroidRuntime:E','chromium:E')[-15000:])
     print('Android notification and tap delivery passed')
