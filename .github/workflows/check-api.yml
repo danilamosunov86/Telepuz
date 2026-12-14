@@ -1,0 +1,17 @@
+name: Telepuz API reachability
+on:
+  push:
+    branches: [telepuz-api-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check public auth endpoint from the Telepuz origin
+        run: |
+          site="https://danilamosunov86.github.io"
+          api="https://wtphdkargxwapqhiktxt.supabase.co"
+          curl -sS --max-time 12 -o /dev/null -D - -X OPTIONS -H "origin: $site" -H "access-control-request-method: POST" -H "access-control-request-headers: apikey,authorization,content-type,x-client-info,x-supabase-api-version" "$api/auth/v1/token?grant_type=refresh_token" | grep -Ei 'HTTP/|access-control-|retry-after'
+          curl -sS --max-time 12 -H "origin: $site" -H "apikey: sb_publishable_1fnr1WIn5_ttDYuPDq0Iiw_Kfi-IGz1" -o health -w 'Auth health HTTP %{http_code}\n' "$api/auth/v1/health"
+          head -c 260 health
