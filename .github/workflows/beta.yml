@@ -55,6 +55,7 @@ jobs:
             sleep 3
           done
           adb devices
+          adb shell settings put global hide_error_dialogs 1
           adb shell input keyevent 82
           adb install out/Telepuz-test.apk
           adb shell am start -W -n com.telepuz.beta/.MainActivity
@@ -68,12 +69,20 @@ jobs:
               adb shell am force-stop com.telepuz.beta
               adb shell am start -W -n com.telepuz.beta/.MainActivity
             fi
-            if grep -Fq 'BETA' "$RUNNER_TEMP/screen.xml" && grep -Fq 'Войти' "$RUNNER_TEMP/screen.xml" && grep -Fq "$version" "$RUNNER_TEMP/screen.xml"; then exit 0; fi
+            if grep -Fq 'BETA' "$RUNNER_TEMP/screen.xml" && grep -Fq 'Войти' "$RUNNER_TEMP/screen.xml" && grep -Fq "$version" "$RUNNER_TEMP/screen.xml"; then
+              cp out/Telepuz-test.apk out/Telepuz-Beta.apk
+              python3 beta/check_alert.py prepare
+              (cd android && bash build-sdk.sh)
+              adb uninstall com.telepuz.beta
+              adb install -g out/Telepuz-test.apk
+              adb shell am start -W -n com.telepuz.beta/.MainActivity
+              python3 beta/check_alert.py verify
+              exit 0
+            fi
           done
           head -c 2500 "$RUNNER_TEMP/screen.xml" || true
           adb logcat -d -s AndroidRuntime:E chromium:E Telepuz:W
           exit 1
-      - run: cp out/Telepuz-test.apk out/Telepuz-Beta.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Telepuz-Beta
