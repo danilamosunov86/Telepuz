@@ -1,0 +1,10 @@
+name: Telegram login check
+on: push
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - shell: bash
+        run: |
+          curl -sS --max-time 25 -H "Content-Type: application/json" https://wtphdkargxwapqhiktxt.supabase.co/functions/v1/telegram-login -d '{"action":"probe"}'
