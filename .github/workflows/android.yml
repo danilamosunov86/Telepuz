@@ -6,6 +6,7 @@ on:
     paths:
       - 'android/**'
       - 'IMG_0755.png'
+      - 'sw.js'
       - '.github/workflows/android.yml'
 permissions:
   contents: read
@@ -84,6 +85,8 @@ jobs:
           done
           adb shell ping -c 1 -W 1 danilamosunov86.github.io || true
           adb shell am start -W -n com.telepuz.app/.MainActivity
+          version=$(grep -oE 'Telepuz [0-9]+\.[0-9]+\.[0-9]+' index.html | head -1)
+          echo "Checking $version"
           for i in {1..20}; do
             sleep 3
             adb shell uiautomator dump /sdcard/screen.xml || continue
@@ -92,7 +95,7 @@ jobs:
               adb shell am force-stop com.telepuz.app
               adb shell am start -W -n com.telepuz.app/.MainActivity
             fi
-            if grep -Fq 'Войти' "$RUNNER_TEMP/screen.xml"; then exit 0; fi
+            if grep -Fq 'Войти' "$RUNNER_TEMP/screen.xml" && grep -Fq "$version" "$RUNNER_TEMP/screen.xml"; then exit 0; fi
           done
           head -c 2500 "$RUNNER_TEMP/screen.xml" || true
           adb logcat -d -s AndroidRuntime:E chromium:E Telepuz:W
