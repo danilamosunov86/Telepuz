@@ -41,8 +41,11 @@ with sync_playwright() as pw:
     page=open_page('window.supabase={createClient:()=>({auth:{onAuthStateChange(){},getSession:()=>'+pending+'}})}')
     page.locator('#boot-recovery button').wait_for(timeout=12500)
     assert not page.locator('#splash').count()
+    assert 'AUTH' in page.locator('#boot-recovery small').inner_text()
+    page.get_by_text('К экрану входа').click()
+    page.get_by_text('Вход в Telepuz',exact=True).wait_for()
     page.close()
-    print('Stalled session timeout passed')
+    print('Stalled session timeout and fallback passed')
 
     slow="""window.supabase={createClient:()=>({
         auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{user:{id:'demo'}}}})},
@@ -56,6 +59,44 @@ with sync_playwright() as pw:
     page.locator('#screen button',has_text='Повторить').wait_for(timeout=12500)
     page.close()
     print('Stalled chat list does not hold the splash')
+
+    # Synthetic expired session, real bundled client. No real accounts or outbound requests.
+    import json
+    seed = """localStorage.setItem('sb-wtphdkargxwapqhiktxt-auth-token',JSON.stringify({
+      access_token:'expired',refresh_token:'fixture',expires_at:1,user:{id:'demo'}
+    }));"""
+    page=browser.new_page(service_workers='block')
+    page.set_default_timeout(6000)
+    page.route('**/*',lambda r:r.abort())
+    page.route(url,lambda r:r.fulfill(content_type='text/html',body=html))
+    page.route(url+'vendor/supabase-2.49.4.js',lambda r:r.fulfill(content_type='application/javascript',body=seed+sdk))
+    refresh=[]
+    def token(r):
+        refresh.append(1)
+        if len(refresh)==1:
+            r.abort()
+        else:
+            r.fulfill(json={'access_token':'fresh','expires_in':3600,'refresh_token':'fixture2','token_type':'bearer','user':{'id':'demo'}})
+    page.route('**/auth/v1/token*',token)
+    requests=[]
+    def profile(r):
+        requests.append(1)
+        if len(requests)==1:
+            r.fulfill(status=503,json={'message':'Unavailable'})
+        else:
+            r.fulfill(json=[{'id':'demo','name':'Test','banned':False}])
+    page.route('**/rest/v1/profiles*',profile)
+    page.route('**/rest/v1/messages*',lambda r:r.fulfill(json=[]))
+    page.route('**/rest/v1/stories*',lambda r:r.fulfill(json=[]))
+    page.goto(url)
+    page.locator('#boot-recovery').wait_for()
+    assert 'PROFILE' in page.locator('#boot-recovery small').inner_text()
+    assert len(refresh)==2
+    page.evaluate("window.dispatchEvent(new Event('online'))")
+    page.get_by_text('Нет переписок.',exact=False).wait_for()
+    assert not page.locator('#boot-recovery').count() and len(refresh)==2
+    page.close()
+    print('Saved session, interrupted refresh and profile recovery passed')
 
     page=open_page(None,stall=True)
     page.locator('#boot-recovery button').wait_for(timeout=12500)
