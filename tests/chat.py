@@ -8,9 +8,10 @@ with sync_playwright() as pw:
  page.route('**/*',lambda route:route.abort())
  html=re.sub('<script src=.*?</script>',"""<script>
  let rows=[{id:2,sender:'other',recipient:'user',body:'Привет!',created_at:new Date().toISOString(),read_at:'now'},{id:1,sender:'user',recipient:'other',body:'Хорошо',created_at:new Date().toISOString(),read_at:'now'}];
- window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange(){}},from(){let q=new Proxy({data:rows},{get:(t,k)=>k==='then'?undefined:t[k]??(()=>q)});return q},rpc:async(n,p)=>{if(n==='edit_chat_message'){if(p.expected_body!==rows[1].body)throw Error('wrong');rows[1].body=p.new_body;rows[1].edited_at='now';return {data:'now'}}return {data:[]}}})}
+ window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange(){}},from(){let q=new Proxy({data:rows},{get:(t,k)=>k==='then'||k==='error'?undefined:t[k]??(()=>q)});return q},rpc:async(n,p)=>{if(n==='edit_chat_message'){if(p.expected_body!==rows[1].body)throw Error('wrong');rows[1].body=p.new_body;rows[1].edited_at='now';return {data:'now'}}return {data:[]}}})}
  </script>""",open('index.html').read())
- page.set_content(html)
+ page.route('https://telepuz.test/Telepuz/',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
+ page.goto('https://telepuz.test/Telepuz/')
  page.wait_for_timeout(800)
  page.screenshot(path='launch.png')
  page.wait_for_timeout(800)
