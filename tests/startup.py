@@ -30,16 +30,16 @@ with sync_playwright() as pw:
     print('Local SDK loads with all other network requests blocked')
 
     page=open_page(None)
-    page.locator('#boot-recovery button').wait_for()
+    page.get_by_role('button',name='Повторить',exact=True).wait_for()
     page.route(url+'vendor/supabase-2.49.4.js',lambda r:r.fulfill(content_type='application/javascript',body=sdk))
-    page.locator('#boot-recovery button').click()
+    page.get_by_role('button',name='Повторить',exact=True).click()
     page.get_by_text('Вход в Telepuz',exact=True).wait_for()
     page.close()
     print('Failed SDK and user retry passed')
 
     pending='new Promise(()=>{})'
     page=open_page('window.supabase={createClient:()=>({auth:{onAuthStateChange(){},getSession:()=>'+pending+'}})}')
-    page.locator('#boot-recovery button').wait_for(timeout=12500)
+    page.get_by_role('button',name='Повторить',exact=True).wait_for(timeout=12500)
     assert not page.locator('#splash').count()
     assert 'AUTH' in page.locator('#boot-recovery small').inner_text()
     page.get_by_text('К экрану входа').click()
@@ -61,7 +61,6 @@ with sync_playwright() as pw:
     print('Stalled chat list does not hold the splash')
 
     # Synthetic expired session, real bundled client. No real accounts or outbound requests.
-    import json
     seed = """localStorage.setItem('sb-wtphdkargxwapqhiktxt-auth-token',JSON.stringify({
       access_token:'expired',refresh_token:'fixture',expires_at:1,user:{id:'demo'}
     }));"""
@@ -99,7 +98,7 @@ with sync_playwright() as pw:
     print('Saved session, interrupted refresh and profile recovery passed')
 
     page=open_page(None,stall=True)
-    page.locator('#boot-recovery button').wait_for(timeout=12500)
+    page.get_by_role('button',name='Повторить',exact=True).wait_for(timeout=12500)
     assert not page.locator('#splash').count()
     page.close()
     browser.close()
