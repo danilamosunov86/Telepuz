@@ -101,5 +101,44 @@ with sync_playwright() as pw:
     page.get_by_role('button',name='Повторить',exact=True).wait_for(timeout=12500)
     assert not page.locator('#splash').count()
     page.close()
+    page=open_page(sdk)
+    page.route('**/auth/v1/settings*',lambda r:r.fulfill(json={'external':{'phone':False}}))
+    def press(name):
+        page.get_by_role('button',name=name,exact=True).click()
+    press('📱 Войти или зарегистрироваться по телефону')
+    page.get_by_text('Отправка SMS отключена.',exact=False).wait_for()
+    phone=page.get_by_label('Номер телефона')
+    assert not phone.is_visible()
+    page.route('**/auth/v1/settings*',lambda r:r.fulfill(json={'external':{'phone':True},'disable_signup':False}))
+    press('Проверить ещё раз')
+    attempts=[]
+    def otp(r):
+        attempts.append(r.request.post_data_json)
+        r.fulfill(json={})
+    page.route('**/auth/v1/otp*',otp)
+    phone.fill('123')
+    press('Получить SMS-код')
+    assert not attempts
+    phone.fill('8 (900) 123-45-67')
+    press('Получить SMS-код')
+    code=page.get_by_label('Код из SMS')
+    code.wait_for()
+    assert len(attempts)==1 and attempts[0]['phone']=='+79001234567' and attempts[0]['create_user'] and attempts[0]['channel']=='sms'
+    assert page.get_by_role('button',name='Запросить код через').is_disabled()
+    page.route('**/auth/v1/verify*',lambda r:r.fulfill(status=403,json={'code':'otp_expired','message':'invalid'}))
+    code.fill('111111')
+    press('Подтвердить код')
+    page.get_by_text('Неверный или просроченный код.',exact=False).wait_for()
+    def verify(r):
+        data=r.request.post_data_json
+        assert data['phone']=='+79001234567' and data['type']=='sms' and data['token']=='012345'
+        r.fulfill(json={'access_token':'fresh','expires_in':3600,'refresh_token':'fixture2','token_type':'bearer','user':{'id':'demo','phone':'79001234567'}})
+    page.route('**/auth/v1/verify*',verify)
+    page.route('**/rest/v1/profiles*',lambda r:r.fulfill(json=[]))
+    code.fill('012345')
+    press('Подтвердить код')
+    page.get_by_role('button',name='Создать профиль',exact=True).wait_for()
+    page.close()
+    print('Phone availability, validation, cooldown, SMS verification and profile setup passed')
     browser.close()
     print('Stalled script timeout passed')
