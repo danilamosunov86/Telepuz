@@ -6,6 +6,7 @@ on:
     paths:
       - 'android/**'
       - 'IMG_0755.png'
+      - 'sw.js'
       - '.github/workflows/android.yml'
 permissions:
   contents: read

@@ -1,0 +1,40 @@
+from playwright.sync_api import sync_playwright
+import re
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+ page=b.new_page(viewport={'width':375,'height':750},service_workers='block')
+ page.set_default_timeout(3000)
+ page.on('pageerror',lambda e: print('ERROR',e))
+ page.route('**/*',lambda route:route.abort())
+ html=re.sub('<script src=.*?</script>',"""<script>
+ let rows=[{id:2,sender:'other',recipient:'user',body:'Привет!',created_at:new Date().toISOString(),read_at:'now'},{id:1,sender:'user',recipient:'other',body:'Хорошо',created_at:new Date().toISOString(),read_at:'now'}];
+ window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange(){}},from(){let q=new Proxy({data:rows},{get:(t,k)=>k==='then'?undefined:t[k]??(()=>q)});return q},rpc:async(n,p)=>{if(n==='edit_chat_message'){if(p.expected_body!==rows[1].body)throw Error('wrong');rows[1].body=p.new_body;rows[1].edited_at='now';return {data:'now'}}return {data:[]}}})}
+ </script>""",open('index.html').read())
+ page.set_content(html)
+ page.wait_for_timeout(800)
+ page.screenshot(path='launch.png')
+ page.wait_for_timeout(800)
+ page.evaluate("async()=>{me={id:'user',name:'Я'};peer={id:'other',name:'Никита',username:'nikita'};await render()}")
+ page.locator('.composer input').evaluate("el=>el.value='черновик'")
+ assert page.locator('.edit-message').count()==1
+ page.click('.edit-message')
+ assert page.locator('dialog textarea').input_value()=='Хорошо'
+ page.fill('dialog textarea','  ')
+ assert page.locator('dialog button[type=submit]').is_disabled()
+ page.fill('dialog textarea','Встречаемся в 18:00')
+ page.screenshot(path='editing.png')
+ page.click('dialog button[type=submit]')
+ page.wait_for_selector('.edited')
+ assert page.locator('.mine .chat-body').inner_text()=='Встречаемся в 18:00'
+ assert page.locator('.composer input').input_value()=='черновик'
+ page.click('.edit-message')
+ assert page.locator('dialog textarea').input_value()=='Встречаемся в 18:00'
+ page.click('dialog button[type=button]')
+ page.screenshot(path='chat.png')
+ page.evaluate("async()=>{appReg={update:async()=>{}};await checkAppUpdate(true)}")
+ page.screenshot(path='update.png')
+ page.click('.update-stage button')
+ page.evaluate("()=>{updateStage('Устанавливаем обновление','Telepuz перезапустится автоматически.',true)}")
+ page.screenshot(path='stage.png')
+ print('OK')
+ b.close()
