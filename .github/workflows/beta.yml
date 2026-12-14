@@ -1,0 +1,81 @@
+name: Telepuz Beta
+on:
+  push:
+    branches: [beta]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Package branch assets and verify beta identity
+        run: |
+          python3 beta/prepare.py
+          (cd android && bash build-sdk.sh)
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify out/Telepuz-test.apk
+          "$tools/aapt" dump badging out/Telepuz-test.apk > "$RUNNER_TEMP/manifest.txt"
+          grep -F "package: name='com.telepuz.beta'" "$RUNNER_TEMP/manifest.txt"
+          grep -F "application-label:'Telepuz Beta'" "$RUNNER_TEMP/manifest.txt"
+      - name: Boot Android and check the embedded beta login screen
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libxcomposite1 libxcursor1 libxi6 libxrandr2 libxtst6 libxkbcommon0 libasound2t64 libgl1
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          image="system-images;android-35;google_apis;x86_64"
+          sdkmanager "emulator" "platform-tools" "$image"
+          df -h /home
+          emulator -version
+          adb start-server
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd -n telepuz -k "$image" -d pixel_5 -p "$ANDROID_AVD_HOME/telepuz.avd" --force <<< "no"
+          if [[ ! -s "$ANDROID_AVD_HOME/telepuz.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\\npath=%s/telepuz.avd\\ntarget=android-35\\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/telepuz.ini"
+          fi
+          emulator -list-avds
+          dns=$(awk '/^nameserver / && $2 !~ /^127\./ {print $2;exit}' /run/systemd/resolve/resolv.conf /etc/resolv.conf 2>/dev/null || true)
+          emulator -dns-server "${dns:-8.8.8.8,8.8.4.4}" -avd telepuz -no-window -no-audio -no-snapshot -no-boot-anim -gpu software -no-metrics -memory 2048 -partition-size 2048 -camera-back none -camera-front none &
+          pid=$!
+          trap 'adb emu kill || true' EXIT
+          for i in {1..80}; do
+            kill -0 "$pid" || exit 1
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb devices
+          adb shell input keyevent 82
+          adb install out/Telepuz-test.apk
+          adb shell am start -W -n com.telepuz.beta/.MainActivity
+          version=$(grep -oE 'Telepuz [0-9]+\.[0-9]+\.[0-9]+' index.html | head -1)
+          echo "Checking $version"
+          for i in {1..20}; do
+            sleep 3
+            adb shell uiautomator dump /sdcard/screen.xml || continue
+            adb exec-out cat /sdcard/screen.xml > "$RUNNER_TEMP/screen.xml"
+            if grep -Fq 'ПОВТОРИТЬ' "$RUNNER_TEMP/screen.xml"; then
+              adb shell am force-stop com.telepuz.beta
+              adb shell am start -W -n com.telepuz.beta/.MainActivity
+            fi
+            if grep -Fq 'BETA' "$RUNNER_TEMP/screen.xml" && grep -Fq 'Войти' "$RUNNER_TEMP/screen.xml" && grep -Fq "$version" "$RUNNER_TEMP/screen.xml"; then exit 0; fi
+          done
+          head -c 2500 "$RUNNER_TEMP/screen.xml" || true
+          adb logcat -d -s AndroidRuntime:E chromium:E Telepuz:W
+          exit 1
+      - run: cp out/Telepuz-test.apk out/Telepuz-Beta.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Telepuz-Beta
+          path: out/Telepuz-Beta.apk
+          if-no-files-found: error
