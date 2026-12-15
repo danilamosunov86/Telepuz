@@ -88,6 +88,17 @@ with sync_playwright() as pw:
  page.get_by_label('Истории',exact=True).uncheck()
  page.get_by_text('Сохранить',exact=True).click()
  page.wait_for_function("!betaOptions('user').story")
+ page.evaluate("""async()=>{
+    const rpc=api.rpc;
+    api.rpc=async(n,p)=>n==='beta_device'?{data:true}:rpc(n,p);
+    window.telepuzSync(false,null,true);
+    await securitySettings(true);
+ }""")
+ page.get_by_label('Уведомления Android').check()
+ page.get_by_text('Сохранить',exact=True).click()
+ page.wait_for_function("betaOptions('user').android")
+ assert page.evaluate("""()=>{const cfg=window.telepuzSync(true,null,true).cfg;
+    return cfg.uid==='user' && cfg.ask && cfg.token.length===64 && !cfg.kinds.includes('story') && cfg.kinds.includes('message')}""")
  page.evaluate("()=>noticeToast('Никита','Новое сообщение',{uid:'user',actor:'other',kind:'message',item:'2'})")
  page.locator('.notice-card').click()
  page.wait_for_function("peer?.id==='other' && tab===0")
