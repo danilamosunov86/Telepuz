@@ -23,6 +23,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        pendingEvent=AlertJob.take(this,getIntent());
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xff201735);
         web = new WebView(this);
@@ -217,7 +218,44 @@ public final class MainActivity extends Activity {
         else moveTaskToBack(true);
     }
 
+    private String pendingEvent;
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String event=AlertJob.take(this,intent);
+        if(event!=null)pendingEvent=event;
+    }
+    private final Runnable syncAlerts=new Runnable(){
+        public void run(){
+            if(web==null||isFinishing()||isDestroyed())return;
+            if(trustedPage()){
+                final String event=pendingEvent;
+                boolean enabled=getSystemService(android.app.NotificationManager.class).areNotificationsEnabled();
+                String call="window.telepuzSync && window.telepuzSync("+enabled+","+(event==null?"null":event)+")";
+                web.evaluateJavascript(call,value->{
+                    if(!trustedPage()||value==null||!value.startsWith("{"))return;
+                    try{
+                        org.json.JSONObject data=new org.json.JSONObject(value);
+                        if(data.optBoolean("taken")&&pendingEvent==event)pendingEvent=null;
+                        if(data.optBoolean("off"))AlertJob.reset(MainActivity.this);
+                        if(data.has("cfg")){
+                            try{AlertJob.configure(MainActivity.this,data.getJSONObject("cfg"));}
+                            catch(Exception problem){android.util.Log.w("Telepuz","Background alerts: "+problem.getClass().getSimpleName());}
+                        }
+                        String post=data.optString("sharePost","");
+                        if(!post.trim().isEmpty()&&post.length()<=4096&&hasWindowFocus()){
+                            Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,post);
+                            startActivity(Intent.createChooser(share,"Выберите MAX и канал Telepuz"));
+                        }
+                        if(data.has("batch"))AlertJob.publish(MainActivity.this,data.getJSONObject("batch"));
+                    }catch(Exception ignored){}
+                });
+            }
+            web.postDelayed(this,1500);
+        }
+    };
     @Override protected void onPause() {
+        web.removeCallbacks(syncAlerts);
         CookieManager.getInstance().flush();
         web.onPause();
         super.onPause();
@@ -226,11 +264,13 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         web.onResume();
+        web.post(syncAlerts);
     }
 
     @Override protected void onDestroy() {
         cancelRequests();
         ((ViewGroup)web.getParent()).removeView(web);
+        web.removeCallbacks(syncAlerts);
         web.destroy();
         super.onDestroy();
     }

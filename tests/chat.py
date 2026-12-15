@@ -61,10 +61,79 @@ with sync_playwright() as pw:
  assert page.locator('dialog textarea').input_value()=='Встречаемся в 18:00'
  page.click('dialog button[type=button]')
  page.screenshot(path='chat.png')
+ page.evaluate("""async()=>{
+   peer=null;tab=3;betaReady=me.id;
+   const before=api.from.bind(api);
+   api.from=table=>{
+     const prior=before(table);
+     const query=new Proxy({}, {get:(t,k)=>{
+       if(k==='maybeSingle')return async()=>({data:table==='messages'?{sender:'other'}:{id:'other',name:'Никита',username:'nikita'}});
+       if(k==='then')return undefined;
+       if(k==='data')return prior.data;
+       if(k==='error')return undefined;
+       return ()=>query;
+     }});return query;
+   };
+   const rpc=api.rpc;window.saved={hidden:false};
+   api.rpc=async(n,p)=>n==='beta_security_settings'?{data:Object.assign(window.saved,p.changes)}:rpc(n,p);
+   await render();
+ }""")
+ page.get_by_text('Безопасность и конфиденциальность',exact=True).click()
+ page.get_by_label('Режим конфиденциальности').check()
+ page.wait_for_function('window.saved.hidden')
+ page.get_by_label('Почта',exact=True).fill('test@example.com')
+ page.get_by_text('Сохранить почту',exact=True).click()
+ page.get_by_text('test@example.com · не подтверждена',exact=True).wait_for()
+ page.evaluate("()=>securitySettings(true)")
+ page.get_by_label('Истории',exact=True).uncheck()
+ page.get_by_text('Сохранить',exact=True).click()
+ page.wait_for_function("!betaOptions('user').story")
+ page.evaluate("()=>noticeToast('Никита','Новое сообщение',{uid:'user',actor:'other',kind:'message',item:'2'})")
+ page.locator('.notice-card').click()
+ page.wait_for_function("peer?.id==='other' && tab===0")
+ page.locator('.composer').wait_for()
+ page.evaluate("async()=>{peer=null;tab=3;await render();window.telepuzSync(true,{uid:'other',actor:'other',kind:'message',item:'2'})}")
+ assert page.evaluate('peer===null')
+ page.evaluate("()=>window.telepuzSync(true,{uid:'user',actor:'other',kind:'message',item:'2'})")
+ page.wait_for_function("peer?.id==='other' && tab===0")
+ print('Privacy, contact email, notification preferences, account guard and chat taps passed')
  page.evaluate("async()=>{appReg={update:async()=>{}};await checkAppUpdate(true)}")
  page.screenshot(path='update.png')
  page.click('.update-stage button')
  page.evaluate("()=>{updateStage('Устанавливаем обновление','Telepuz перезапустится автоматически.',true)}")
  page.screenshot(path='stage.png')
+ page.evaluate("""async()=>{
+    me={id:'db28fab9-cb0c-4407-861a-0c1e0b348e59',admin:true,banned:false};
+    api.from=()=>{const q=new Proxy({},{get:(t,k)=>k==='single'?async()=>({data:me}):()=>q});return q};
+    window.calls=[];window.botReady=false;
+    document.getElementById('app-update')?.remove();
+    const functions={invoke:async(name,{body})=>{
+      if(body.action==='history')return {data:{ok:true,items:[]}};
+      if(body.action==='check')return {data:{ok:window.botReady,title:'Telepuz'}};
+      window.calls.push(name);return {data:{ok:true,status:'sent'}};
+    }};
+    Object.defineProperty(api,'functions',{value:functions,configurable:true});
+    window.confirm=()=>true;
+    window.telepuzSync(true,null);
+    await telegramControl();
+ }""")
+ dest=page.get_by_label('Куда опубликовать')
+ assert dest.input_value()=='telegram' and dest.locator('option[value=max]').is_disabled()
+ editor=page.get_by_label('Текст публикации',exact=True)
+ editor.fill('Новости Beta')
+ page.get_by_text('Поделиться текстом в MAX',exact=True).click()
+ assert page.evaluate('window.telepuzSync(true,null).sharePost')=='Новости Beta'
+ assert page.evaluate('window.calls')==[]
+ page.get_by_text('Опубликовать',exact=True).click()
+ page.wait_for_function('window.calls.length===1')
+ assert page.evaluate('window.calls')==['telegram-publish']
+ page.evaluate('window.botReady=true')
+ page.get_by_text('Проверить подключение MAX',exact=True).click()
+ dest.select_option('both')
+ editor.fill('Тест двух каналов')
+ page.get_by_text('Опубликовать',exact=True).click()
+ page.wait_for_function('window.calls.length===3')
+ assert page.evaluate('window.calls.slice(1)')==['telegram-publish','max-publish']
+ print('MAX manual share, disabled bot, independent Telegram and dual dispatch passed')
  print('OK')
  b.close()
