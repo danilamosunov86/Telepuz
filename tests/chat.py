@@ -102,5 +102,38 @@ with sync_playwright() as pw:
  page.click('.update-stage button')
  page.evaluate("()=>{updateStage('Устанавливаем обновление','Telepuz перезапустится автоматически.',true)}")
  page.screenshot(path='stage.png')
+ page.evaluate("""async()=>{
+    me={id:'db28fab9-cb0c-4407-861a-0c1e0b348e59',admin:true,banned:false};
+    api.from=()=>{const q=new Proxy({},{get:(t,k)=>k==='single'?async()=>({data:me}):()=>q});return q};
+    window.calls=[];window.botReady=false;
+    api.functions.invoke=async(name,options)=>({data:{ok:true,items:[]}});
+    const functions={invoke:async(name,{body})=>{
+      if(body.action==='history')return {data:{ok:true,items:[]}};
+      if(body.action==='check')return {data:{ok:window.botReady,title:'Telepuz'}};
+      window.calls.push(name);return {data:{ok:true,status:'sent'}};
+    }};
+    Object.defineProperty(api,'functions',{value:functions,configurable:true});
+    window.confirm=()=>true;
+    window.telepuzSync(true,null);
+    await telegramControl();
+ }""")
+ dest=page.get_by_label('Куда опубликовать')
+ assert dest.input_value()=='telegram' and dest.locator('option[value=max]').is_disabled()
+ editor=page.get_by_label('Текст публикации',exact=True)
+ editor.fill('Новости Beta')
+ page.get_by_text('Поделиться текстом в MAX',exact=True).click()
+ assert page.evaluate('window.telepuzSync(true,null).sharePost')=='Новости Beta'
+ assert page.evaluate('window.calls')==[]
+ page.get_by_text('Опубликовать',exact=True).click()
+ page.wait_for_function('window.calls.length===1')
+ assert page.evaluate('window.calls')==['telegram-publish']
+ page.evaluate('window.botReady=true')
+ page.get_by_text('Проверить подключение MAX',exact=True).click()
+ dest.select_option('both')
+ editor.fill('Тест двух каналов')
+ page.get_by_text('Опубликовать',exact=True).click()
+ page.wait_for_function('window.calls.length===3')
+ assert page.evaluate('window.calls.slice(1)')==['telegram-publish','max-publish']
+ print('MAX manual share, disabled bot, independent Telegram and dual dispatch passed')
  print('OK')
  b.close()

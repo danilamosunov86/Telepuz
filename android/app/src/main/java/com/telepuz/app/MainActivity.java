@@ -242,6 +242,11 @@ public final class MainActivity extends Activity {
                             try{AlertJob.configure(MainActivity.this,data.getJSONObject("cfg"));}
                             catch(Exception problem){android.util.Log.w("Telepuz","Background alerts: "+problem.getClass().getSimpleName());}
                         }
+                        String post=data.optString("sharePost","");
+                        if(!post.trim().isEmpty()&&post.length()<=4096&&hasWindowFocus()){
+                            Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,post);
+                            startActivity(Intent.createChooser(share,"Выберите MAX и канал Telepuz"));
+                        }
                         if(data.has("batch"))AlertJob.publish(MainActivity.this,data.getJSONObject("batch"));
                     }catch(Exception ignored){}
                 });
