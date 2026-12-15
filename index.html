@@ -312,10 +312,10 @@ function androidDownload(){
  link.download='Telepuz.apk';
  link.type='application/vnd.android.package-archive';
  link.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>';
- label.append(el('strong','Скачать для Android'),el('small','APK 0.16.0 · 1,8 МБ · Android 8.0+ · Тестовая сборка'));
+ label.append(el('strong','Скачать для Android'),el('small','APK 0.16.1 · 1,8 МБ · Android 8.0+ · Тестовая сборка'));
  link.append(label);
- help.append(el('summary','Как установить APK?'),el('p','Откройте Telepuz.apk в папке «Загрузки» и нажмите «Установить». Если ссылка не открывается в мессенджере, откройте сайт в браузере.'),el('p','Если Telepuz уже установлен, для обновления содержимого достаточно перезапустить приложение.'));
- block.append(link,el('p','Для новой установки. Подпись тестового APK изменилась. Если Telepuz уже установлен, перезапустите его для обновления содержимого. Системные уведомления требуют нового APK.','muted'),help);
+ help.append(el('summary','Как установить APK?'),el('p','Откройте Telepuz.apk в папке «Загрузки» и нажмите «Установить». Если ссылка не открывается в мессенджере, откройте сайт в браузере.'),el('p','Чтобы получать уведомления при закрытом приложении, откройте «Уведомления», включите «Уведомления Android», сохраните и разрешите уведомления в системе.'));
+ block.append(link,el('p','Для фоновых уведомлений нужен новый APK. У тестовых сборок разные подписи. Если Android требует удалить предыдущую версию, сначала проверьте доступ к аккаунту и сохраните черновики. После удаления придётся войти заново.','muted'),help);
  return block;
 }
 function auth(register=false){chat=-1;reset('Telepuz');nav();$('top').hidden=true;let p=el('div','','glass pad'),email=field('Email'),pw=field('Пароль'),status=el('p','','auth-status');status.setAttribute('role','status');email.type='email';email.autocomplete='email';pw.type='password';pw.autocomplete=register?'new-password':'current-password';let submit=button(register?'Создать аккаунт':'Войти',async()=>{submit.disabled=true;status.textContent='Подождите…';try{if(!email.value.trim()||!email.checkValidity())throw Error('Введите корректный email');if(register&&pw.value.length<8)throw Error('Пароль должен содержать минимум 8 символов');if(register){let d=check(await api.auth.signUp({email:email.value.trim(),password:pw.value,options:{emailRedirectTo:'https://danilamosunov86.github.io/Telepuz/'}}));if(d.session){alert('Регистрация успешна! Создайте профиль.');await start()}else{status.textContent='Запрос регистрации принят. Проверьте почту и подтвердите email, затем войдите.';status.className='auth-status ok'}}else{check(await api.auth.signInWithPassword({email:email.value.trim(),password:pw.value}));await start()}}catch(e){status.className='auth-status fail';status.textContent=(register?'Не удалось зарегистрироваться: ':'Не удалось войти: ')+(e.message||e)}finally{submit.disabled=false}});p.append(logo(),el('h2',register?'Регистрация':'Вход в Telepuz'),email,pw,submit,status,...(!register?[button('Забыли пароль?',run(async()=>{if(!email.value.trim()||!email.checkValidity())throw Error('Введите email');await requestRecovery(email.value.trim())}))]:[]),button(register?'Регистрация через Telegram':'Войти через Telegram',telegramAuth),button(register?'📱 Регистрация по телефону':'📱 Войти или зарегистрироваться по телефону',phoneAuth),button(register?'Уже есть аккаунт? Войти':'Нет аккаунта? Зарегистрироваться',()=>auth(!register)),androidDownload(),el('p','Telepuz 0.16.0','muted'));screen().append(p)}
@@ -440,6 +440,11 @@ async function securitySettings(notifications=false,suggestAndroid=false){
      else p.append(note('Текст переписки не показываем. В фоне проверяем обновления примерно раз в 15 минут. Android может задерживать проверку. После принудительной остановки откройте приложение снова.'));
      if(!betaGranted)p.append(note('Разрешите уведомления после сохранения. Если запрос не появился, включите их в системных настройках Telepuz.'));
    }else p.append(note('Здесь работают уведомления внутри Telepuz. Системные доступны в APK с поддержкой уведомлений.'));
+   if(!fastAlerts){
+     const download=el('a','Скачать APK с фоновыми уведомлениями','creator-link');
+     download.href='./downloads/Telepuz.apk';
+     p.append(download,note('Если Android требует удалить старую тестовую сборку, сначала проверьте доступ к аккаунту и сохраните черновики.'));
+   }
    const submit=button('Сохранить',run(async()=>{
      const next=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.checked]));
      submit.disabled=true;
