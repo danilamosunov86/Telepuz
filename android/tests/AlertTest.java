@@ -22,7 +22,7 @@ public final class AlertTest extends Instrumentation {
                 .put("kinds","message").put("since",1000);
             AlertJob.configure(a,config);
             SystemClock.sleep(1200);
-            runOnMainSync(()->a.moveTaskToBack(true));
+            runOnMainSync(a::finish);
             SystemClock.sleep(800);
             JSONObject item=new JSONObject().put("actor","demo").put("kind","message").put("item","123").put("at_ms",1500);
             JSONObject batch=new JSONObject().put("uid",uid).put("now_ms",2000).put("events",new JSONArray().put(item));
@@ -32,10 +32,15 @@ public final class AlertTest extends Instrumentation {
             if(tag.isEmpty()||!tag.equals(AlertJob.prefs(c).getString("message:demo","")))throw new Exception("duplicate");
             SystemClock.sleep(1200);
             boolean status=false,alert=false;
-            for(android.service.notification.StatusBarNotification n:c.getSystemService(NotificationManager.class).getActiveNotifications()){
+            // Android can defer the foreground-service notification for several seconds.
+            for(int i=0;i<36&&(!status||!alert);i++){
+              SystemClock.sleep(500);
+              for(android.service.notification.StatusBarNotification n:c.getSystemService(NotificationManager.class).getActiveNotifications()){
                 status|=n.getId()==7553;
                 alert|=n.getId()==1&&n.getNotification().contentIntent!=null;
             }
+            }
+            if(!a.isDestroyed())throw new Exception("activity still open");
             if(!status||!alert)throw new Exception("status="+status+" alert="+alert);
             Intent click=new Intent().setAction("telepuz.open."+tag);
             if(!"123".equals(new JSONObject(AlertJob.take(c,click)).getString("item"))||AlertJob.take(c,click)!=null)
