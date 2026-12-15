@@ -15,6 +15,7 @@ public final class AlertJob extends JobService {
     static final String CHANNEL="telepuz-updates";
     static SharedPreferences prefs(Context c){ return c.getSharedPreferences("alerts",MODE_PRIVATE); }
     static synchronized void reset(Context c){
+        c.stopService(new Intent(c,AlertService.class));
         c.getSystemService(JobScheduler.class).cancel(JOB);
         c.getSystemService(NotificationManager.class).cancelAll();
         prefs(c).edit().clear().apply();
@@ -30,11 +31,12 @@ public final class AlertJob extends JobService {
         nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Сообщения и публикации",NotificationManager.IMPORTANCE_DEFAULT));
         if(Build.VERSION.SDK_INT>=33 && cfg.optBoolean("ask") && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
             c.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},755);
+        AlertService.ensure(c);
         JobScheduler js=c.getSystemService(JobScheduler.class);
         if(js.getPendingJob(JOB)==null)js.schedule(new JobInfo.Builder(JOB,new ComponentName(c,AlertJob.class))
              .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(900000L).setPersisted(true).build());
     }
-    static synchronized void publish(Context c,JSONObject data) throws Exception{
+    static synchronized void publish(Context c,JSONObject data,boolean fromServer) throws Exception{
         SharedPreferences p=prefs(c);
         if(!data.getString("uid").equals(p.getString("uid","")))return;
         long cursor=p.getLong("since",0);
@@ -44,7 +46,9 @@ public final class AlertJob extends JobService {
         for(int i=0;i<items.length();i++){
             JSONObject e=items.getJSONObject(i);
             String kind=e.getString("kind"),item=e.getString("item");
-            if(e.getLong("at_ms")<cursor||!p.getString("kinds","").contains(kind)||!nm.areNotificationsEnabled())continue;
+            String eventId="seen:"+kind+":"+item;
+            if(e.getLong("at_ms")<cursor-5000||p.contains(eventId)||!p.getString("kinds","").contains(kind)||!nm.areNotificationsEnabled())continue;
+            edit.putLong(eventId,e.getLong("at_ms"));
             String title;
             switch(kind){
                 case "message":title="Новое сообщение";break;
@@ -66,7 +70,13 @@ public final class AlertJob extends JobService {
                 .setContentTitle("Telepuz").setContentText(title).setContentIntent(tap).setAutoCancel(true)
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).build());
         }
-        edit.putLong("since",Math.max(cursor,data.getLong("now_ms"))).apply();
+        if(fromServer){
+            long next=Math.max(cursor,data.getLong("now_ms"));
+            edit.putLong("since",next);
+            for(String k:p.getAll().keySet())
+                if(k.startsWith("seen:")&&p.getLong(k,0)<next-5000)edit.remove(k);
+        }
+        edit.apply();
     }
     static String take(Context c,Intent intent){
         String action=intent.getAction();
@@ -77,34 +87,53 @@ public final class AlertJob extends JobService {
         prefs(c).edit().remove(id).apply();
         return event;
     }
-    private volatile boolean stopped;
-    @Override public boolean onStartJob(JobParameters args){
-        stopped=false;
-        new Thread(()->{
+    private static final java.util.concurrent.atomic.AtomicBoolean busy=new java.util.concurrent.atomic.AtomicBoolean();
+    static boolean fetch(Context context){
+            if(!busy.compareAndSet(false,true))return true;
             HttpURLConnection conn=null;
             try{
-                SharedPreferences p=prefs(this);
+                SharedPreferences p=prefs(context);
                 String token=p.getString("token","");
-                if(token.isEmpty())return;
+                if(token.isEmpty()||!context.getSystemService(NotificationManager.class).areNotificationsEnabled())return false;
                 conn=(HttpURLConnection)new URL("https://wtphdkargxwapqhiktxt.supabase.co/rest/v1/rpc/beta_feed").openConnection();
                 conn.setConnectTimeout(8000);conn.setReadTimeout(10000);conn.setInstanceFollowRedirects(false);
                 conn.setRequestMethod("POST");conn.setDoOutput(true);
                 conn.setRequestProperty("Content-Type","application/json");
                 conn.setRequestProperty("apikey","sb_publishable_1fnr1WIn5_ttDYuPDq0Iiw_Kfi-IGz1");
-                JSONObject payload=new JSONObject().put("after_ms",p.getLong("since",0)).put("device_secret",token);
+                JSONObject payload=new JSONObject().put("after_ms",Math.max(0,p.getLong("since",0)-5000)).put("device_secret",token);
                 try(OutputStream out=conn.getOutputStream()){out.write(payload.toString().getBytes(StandardCharsets.UTF_8));}
-                if(conn.getResponseCode()!=200)return;
+                if(conn.getResponseCode()!=200)return false;
                 StringBuilder buf=new StringBuilder();
                 try(BufferedReader in=new BufferedReader(new InputStreamReader(conn.getInputStream(),StandardCharsets.UTF_8))){
                     for(String line;(line=in.readLine())!=null;)buf.append(line);
                 }
-                if(!stopped&&token.equals(p.getString("token",""))&&buf.length()>4)publish(this,new JSONObject(buf.toString()));
-            }catch(Exception ignored){}finally{
+                synchronized(AlertJob.class){
+                    if(!token.equals(p.getString("token",""))||Thread.currentThread().isInterrupted())return false;
+                    if("null".equals(buf.toString().trim())){
+                        reset(context);
+                        return false;
+                    }
+                    publish(context,new JSONObject(buf.toString()),true);
+                    return true;
+                }
+            }catch(Exception ignored){return false;}finally{
                 if(conn!=null)conn.disconnect();
-                new Handler(Looper.getMainLooper()).post(()->{if(!stopped)jobFinished(args,false);});
+                busy.set(false);
             }
-        }).start();
+    }
+    private Thread worker;
+    @Override public boolean onStartJob(JobParameters args){
+        worker=new Thread(()->{
+            fetch(this);
+            Thread current=Thread.currentThread();
+            new Handler(Looper.getMainLooper()).post(()->{if(worker==current)jobFinished(args,false);});
+        });
+        worker.start();
         return true;
     }
-    @Override public boolean onStopJob(JobParameters args){stopped=true;return true;}
+    @Override public boolean onStopJob(JobParameters args){
+        if(worker!=null)worker.interrupt();
+        worker=null;
+        return true;
+    }
 }

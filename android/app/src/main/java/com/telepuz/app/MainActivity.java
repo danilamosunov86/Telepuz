@@ -172,6 +172,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
         super.onRequestPermissionsResult(code, names, results);
+        if(code==755){AlertService.ensure(this);return;}
         if (code != MEDIA) return;
         requesting = false;
         PermissionRequest request = pending;
@@ -231,7 +232,7 @@ public final class MainActivity extends Activity {
             if(trustedPage()){
                 final String event=pendingEvent;
                 boolean enabled=getSystemService(android.app.NotificationManager.class).areNotificationsEnabled();
-                String call="window.telepuzSync && window.telepuzSync("+enabled+","+(event==null?"null":event)+")";
+                String call="window.telepuzSync && window.telepuzSync("+enabled+","+(event==null?"null":event)+",true)";
                 web.evaluateJavascript(call,value->{
                     if(!trustedPage()||value==null||!value.startsWith("{"))return;
                     try{
@@ -247,7 +248,7 @@ public final class MainActivity extends Activity {
                             Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,post);
                             startActivity(Intent.createChooser(share,"Выберите MAX и канал Telepuz"));
                         }
-                        if(data.has("batch"))AlertJob.publish(MainActivity.this,data.getJSONObject("batch"));
+                        if(data.has("batch"))AlertJob.publish(MainActivity.this,data.getJSONObject("batch"),false);
                     }catch(Exception ignored){}
                 });
             }
@@ -264,6 +265,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         web.onResume();
+        AlertService.ensure(this);
         web.post(syncAlerts);
     }
 

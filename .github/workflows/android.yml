@@ -76,6 +76,19 @@ jobs:
           done
           adb devices
           adb shell input keyevent 82
+          fixture=$(mktemp -d)
+          cp -r android IMG_0755.png "$fixture/"
+          (
+            cd "$fixture/android"
+            cp tests/AlertTest.java app/src/main/java/com/telepuz/app/
+            sed -i '/<application/i\    <instrumentation android:name="com.telepuz.app.AlertTest" android:targetPackage="com.telepuz.app"/>' app/src/main/AndroidManifest.xml
+            bash build-sdk.sh
+          )
+          adb install "$fixture/out/Telepuz-test.apk"
+          adb shell pm grant com.telepuz.app android.permission.POST_NOTIFICATIONS
+          adb shell am instrument -w com.telepuz.app/.AlertTest | tee "$fixture/results"
+          grep -F 'BACKGROUND_ALERTS_OK' "$fixture/results"
+          adb uninstall com.telepuz.app
           adb install out/Telepuz-test.apk
           curl -sS -o /dev/null -w 'Site HTTP %{http_code}\\n' https://danilamosunov86.github.io/Telepuz/
           adb shell settings put global private_dns_mode off

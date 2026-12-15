@@ -325,7 +325,22 @@ const betaLabels={message:'Сообщения',story:'Истории',reel:'Ро
 function betaOptions(uid){
  try{return {message:true,story:true,reel:true,post:true,android:false,...JSON.parse(localStorage.getItem('alerts:'+uid)||'{}')}}catch{return {}}
 }
-window.telepuzSync=(enabled,event)=>{
+let fastAlerts=false;
+function offerAlerts(){
+ if(!fastAlerts||!me||me.banned||betaReady!==me.id||tab!==0||peer||document.hidden||activeCall||document.querySelector('dialog[open],.storymodal,#offer-alerts'))return;
+ const uid=me.id,key='offer-alerts:'+uid;
+ if(localStorage.getItem('alerts:'+uid)||localStorage.getItem(key))return;
+ const panel=el('section','','glass pad beta-panel');panel.id='offer-alerts';
+ const dismiss=()=>{localStorage.setItem(key,'1');panel.remove()};
+ panel.append(el('strong','Получать уведомления при закрытом приложении?'),
+   el('p','Фоновая служба Telepuz проверяет новые события через интернет. На телефоне будет тихое постоянное уведомление.','muted'),
+   button('Настроить уведомления',run(async()=>{dismiss();await securitySettings(true,true)})),
+   button('Позже',dismiss));
+ screen().prepend(panel);
+}
+window.telepuzSync=(enabled,event,fast=false)=>{
+ fastAlerts=fast;
+ if(fast&&!event)setTimeout(offerAlerts,0);
  betaNative=true;betaGranted=enabled;
  const out=betaWire;betaWire={};
  if(event&&me&&betaReady===me.id){
@@ -404,7 +419,7 @@ async function pollNotices(){
    }
  }finally{noticeBusy=false}
 }
-async function securitySettings(notifications=false){
+async function securitySettings(notifications=false,suggestAndroid=false){
  const uid=me.id;peer=null;chat=-1;tab=3;reset(notifications?'Уведомления':'Безопасность');nav();
  $('top').hidden=false;$('top').textContent='‹';$('top').onclick=run(render);
  const p=el('section','','glass pad beta-panel');screen().append(p);
@@ -420,8 +435,9 @@ async function securitySettings(notifications=false){
    for(const [k,v] of Object.entries(betaLabels))inputs[k]=toggle(v,opt[k]);
    p.append(el('h3','На телефоне'));
    if(betaNative){
-     inputs.android=toggle('Уведомления Android',opt.android);
-     p.append(note('Текст переписки не показываем. В фоне проверяем обновления примерно раз в 15 минут. Android может задерживать проверку. После принудительной остановки откройте приложение снова.'));
+     inputs.android=toggle('Уведомления Android',opt.android||suggestAndroid);
+     if(fastAlerts)p.append(note('Когда приложение закрыто, Telepuz проверяет новые события примерно раз в 30 секунд. Текст переписки скрыт. Фоновая служба показывает тихое постоянное уведомление и расходует трафик и заряд. Энергосбережение может задерживать доставку. После принудительной остановки снова откройте приложение.'));
+     else p.append(note('Текст переписки не показываем. В фоне проверяем обновления примерно раз в 15 минут. Android может задерживать проверку. После принудительной остановки откройте приложение снова.'));
      if(!betaGranted)p.append(note('Разрешите уведомления после сохранения. Если запрос не появился, включите их в системных настройках Telepuz.'));
    }else p.append(note('Здесь работают уведомления внутри Telepuz. Системные доступны в APK с поддержкой уведомлений.'));
    const submit=button('Сохранить',run(async()=>{
