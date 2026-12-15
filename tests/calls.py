@@ -67,4 +67,21 @@ with sync_playwright() as pw:
         print('Hangup and microphone release passed')
     finally:
         for p in (a,b):print('Final media state',p.evaluate('callState()'))
+    # Suppress all direct routes in the synthetic signalling transport.
+    for p in (a,b):
+        p.evaluate("""()=>{
+          const orig=localSDP;
+          localSDP=async(c,desc)=>{
+             const d=await orig(c,desc);
+             d.sdp=d.sdp.split(String.fromCharCode(10)).filter(line=>!line.startsWith('a=candidate:')).join(String.fromCharCode(10));
+             return d;
+          };
+        }""")
+    start()
+    press(b,'Принять')
+    for p in (a,b):
+        p.wait_for_function("activeCall?.backup && activeCall.rx>=4 && activeCall.pc.connectionState!=='connected'",timeout=20000)
+    print('Two-way automatic failover without direct ICE routes passed')
+    press(b,'Завершить звонок')
+    a.wait_for_function('!activeCall')
     browser.close()
