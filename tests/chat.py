@@ -106,7 +106,7 @@ with sync_playwright() as pw:
     me={id:'db28fab9-cb0c-4407-861a-0c1e0b348e59',admin:true,banned:false};
     api.from=()=>{const q=new Proxy({},{get:(t,k)=>k==='single'?async()=>({data:me}):()=>q});return q};
     window.calls=[];window.botReady=false;
-    api.functions.invoke=async(name,options)=>({data:{ok:true,items:[]}});
+    document.getElementById('app-update')?.remove();
     const functions={invoke:async(name,{body})=>{
       if(body.action==='history')return {data:{ok:true,items:[]}};
       if(body.action==='check')return {data:{ok:window.botReady,title:'Telepuz'}};
