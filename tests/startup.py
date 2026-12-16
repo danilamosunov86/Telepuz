@@ -256,6 +256,27 @@ with sync_playwright() as pw:
     assert game.locator('.snow-info strong').inner_text()=='❄ 130'
     print('Immediate Info balance, live updates and stale account isolation passed')
     game.get_by_text('▶ Ролики',exact=True).wait_for()
+    game.evaluate("""()=>{
+      const rpc=api.rpc.bind(api);
+      window.grants=[];
+      api.rpc=async(name,p)=>{
+        if(name!=='admin_snow')return rpc(name,p);
+        if(p.quantity){
+          grants.push(p.request_id);
+          if(grants.length===1)throw Error('offline');
+        }
+        return {data:{owner:me.id,balance:p.quantity?155:130,revision:p.quantity?10:9,live:false}};
+      };
+      snowAdmin(document.getElementById('screen'),me);
+    }""")
+    game.on('dialog',lambda dialog:dialog.accept())
+    game.get_by_label('Количество снежков Crash').fill('25')
+    game.get_by_role('button',name='Начислить снежки Crash',exact=True).click()
+    game.get_by_role('button',name='Проверить начисление +25',exact=True).click()
+    game.get_by_text('Начислено 25 снежков Crash',exact=False).wait_for()
+    assert game.evaluate('grants.length===2 && grants[0]===grants[1] && !!grants[0]')
+    assert game.locator('.snow-info strong').inner_text()=='❄ 155'
+    print('Crash admin credit, retry identity and Info sync passed')
     game.close()
     print('Crash mobile game, bet limit, payout, refill navigation and reels passed')
 
