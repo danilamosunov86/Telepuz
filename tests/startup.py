@@ -239,7 +239,22 @@ with sync_playwright() as pw:
     game.get_by_text('Пополнение игровых снежков',exact=True).wait_for()
     game.get_by_text('К игре',exact=True).click()
     game.locator('.crash canvas').wait_for()
+    game.evaluate("""()=>{
+      api.channel=()=>({on(type,config,cb){window.pushSnow=cb;return this},subscribe(cb){cb('SUBSCRIBED')}});
+      const rpc=api.rpc;
+      api.rpc=(name,p)=>name==='snow_crash'?{abortSignal:()=>new Promise(()=>{})}:rpc(name,p);
+    }""")
     game.get_by_role('button',name='Инфо',exact=True).click()
+    assert game.locator('.snow-info strong').inner_text()=='❄ 115'
+    game.evaluate("""()=>{
+      pushSnow({new:{owner:me.id,balance:95,revision:8,live:true}});
+      pushSnow({new:{owner:me.id,balance:100,revision:7,live:false}});
+      pushSnow({new:{owner:'different',balance:900,revision:9,live:false}});
+    }""")
+    assert game.locator('.snow-info strong').inner_text()=='❄ 95'
+    game.evaluate("pushSnow({new:{owner:me.id,balance:130,revision:9,live:false}})")
+    assert game.locator('.snow-info strong').inner_text()=='❄ 130'
+    print('Immediate Info balance, live updates and stale account isolation passed')
     game.get_by_text('▶ Ролики',exact=True).wait_for()
     game.close()
     print('Crash mobile game, bet limit, payout, refill navigation and reels passed')
