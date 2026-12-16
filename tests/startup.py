@@ -224,6 +224,27 @@ with sync_playwright() as pw:
     page.close()
     print('Automatic profile recovery without online event passed')
 
+    # Only the first server response arrives. Stall all remaining requests.
+    page=browser.new_page(viewport={'width':375,'height':750},service_workers='block')
+    page.set_default_timeout(6500)
+    page.route('**/*',lambda r:r.abort())
+    page.route(url,lambda r:r.fulfill(content_type='text/html',body=html))
+    page.route(url+'vendor/supabase-2.49.4.js',lambda r:r.fulfill(content_type='application/javascript',body=seed.replace('expires_at:1','expires_at:4102444800')+sdk))
+    starts=[]
+    def combined(r):
+        starts.append(r.request.method)
+        r.fulfill(json={'profile':{'id':'demo','name':'Test','banned':False},'dialogs':[{'id':'other','name':'Друг','preview':'Первый ответ','head_admin':True,'admin':True}]})
+    page.route('**/rest/v1/rpc/telepuz_start_chats*',combined)
+    page.goto(url)
+    page.get_by_text('Первый ответ',exact=True).wait_for()
+    assert starts==['GET']
+    page.evaluate('()=>render()')
+    page.get_by_text('Первый ответ',exact=True).wait_for()
+    page.get_by_text('Показан последний список.',exact=False).wait_for()
+    assert page.get_by_text('Первый ответ',exact=True).is_visible()
+    page.close()
+    print('Single request startup and retained inbox during outage passed')
+
     import http.server, threading
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),http.server.SimpleHTTPRequestHandler)
     threading.Thread(target=server.serve_forever,daemon=True).start()
