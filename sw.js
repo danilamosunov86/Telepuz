@@ -1,4 +1,4 @@
-const CACHE='telepuz-shell-0.16.2';
+const CACHE='telepuz-shell-0.17.0';
 const home=new URL('./',self.location.href).href;
 const sdk=home+'vendor/supabase-2.49.4.js';
 async function download(key){

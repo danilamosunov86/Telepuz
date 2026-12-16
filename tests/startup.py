@@ -316,6 +316,51 @@ with sync_playwright() as pw:
     game.close()
     print('Crash mobile game, bet limit, payout, refill navigation and reels passed')
 
+    w=open_page(compact)
+    w.get_by_text('Чаты доступны',exact=True).wait_for()
+    w.on('dialog',lambda dialog:dialog.accept())
+    w.evaluate("""()=>{
+      const rpc=api.rpc.bind(api);
+      const state={flakes:100,rewards:[5,10,15,20,25,30,50],day:1,claimed:false,gifts:[],catalog:[{sku:'star',title:'Полярная звезда',edition:5000,issued:0,price:10}]};
+      api.from=()=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{id:'friend',name:'Друг',username:'friend'}})};return q};
+      window.operations=[];
+      api.rpc=async(name,p)=>{
+        if(name!=='winter')return rpc(name,p);
+        if(p.cmd==='wallet')return {data:state};
+        if(p.cmd==='history')return {data:[{kind:'Перевод',unit:'flakes',delta:-15,remaining:90,detail:'Для @friend',created:new Date().toISOString(),id:1}]};
+        operations.push(p.cmd);
+        if(p.cmd==='daily'){state.claimed=true;state.flakes+=5}
+        if(p.cmd==='buy')state.gifts=[{id:'one',sku:'star',serial:1,shown:false}];
+        if(p.cmd==='display')state.gifts[0].shown=true;
+        return {data:{message:'Готово'}};
+      }
+    }""")
+    w.get_by_role('button',name='Настройки',exact=True).click()
+    w.get_by_role('button',name='❄ Кошелёк и подарки',exact=True).click()
+    wallet=w.locator('#winter-wallet')
+    def tap(name):
+        wallet.get_by_role('button',name=name,exact=True).click()
+    tap('Забрать +5 ❄')
+    wallet.get_by_text('Сегодня получено ✓',exact=True).wait_for()
+    wallet.get_by_placeholder('Введите код').fill('TEST17')
+    tap('Активировать')
+    w.wait_for_function("operations.includes('redeem')")
+    tap('Перевод')
+    wallet.get_by_placeholder('@username').fill('friend')
+    wallet.get_by_placeholder('От 1 до 1 000 000').fill('15')
+    tap('Перевести снежинки')
+    wallet.get_by_text('Для @friend',exact=True).wait_for()
+    tap('Подарки')
+    wallet.locator('input').fill('')
+    tap('Купить · 10 ❄')
+    tap('В профиль')
+    wallet.get_by_role('button',name='Скрыть',exact=True).wait_for()
+    assert wallet.evaluate('n=>n.scrollWidth<=n.clientWidth+1')
+    assert w.evaluate("operations.join(',')")== 'daily,redeem,send,buy,display'
+    tap('Закрыть')
+    w.close()
+    print('Wallet mobile flow, rewards, codes, transfers, gifts, profile and history passed')
+
     import http.server, threading
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),http.server.SimpleHTTPRequestHandler)
     threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -328,7 +373,7 @@ with sync_playwright() as pw:
     ctx.set_offline(True)
     page.reload(wait_until='domcontentloaded')
     page.get_by_text('Вход в Telepuz',exact=True).wait_for()
-    assert page.evaluate("async()=> (await (await caches.open('telepuz-shell-0.16.2')).keys()).length") == 2
+    assert page.evaluate("async()=> (await (await caches.open('telepuz-shell-0.17.0')).keys()).length") == 2
     ctx.close()
     server.shutdown()
     print('Offline shell and SDK loaded without caching user data')
