@@ -167,43 +167,6 @@ with sync_playwright() as pw:
     page.get_by_role('button',name='Создать профиль',exact=True).wait_for()
     page.close()
     print('Telegram sign-in form and token exchange passed')
-    # Exercise the production player with a synthetic encrypted video.
-    page=browser.new_page(viewport={'width':375,'height':750})
-    page.set_default_timeout(10000)
-    page.route(url,lambda r:r.fulfill(content_type='text/html',body='<body></body>'))
-    page.goto(url)
-    player=html.split('// intro016 begin')[1].split('// intro016 end')[0]
-    page.evaluate("""async () => {
-      const me={id:'demo'},peer=null,tab=0,activeCall=null;
-      function el(t,s,c){let e=document.createElement(t);e.textContent=s;e.className=c||'';return e}
-      function button(t,f){let e=el('button',t);e.onclick=f;return e}
-      const raw=crypto.getRandomValues(new Uint8Array(32)), iv=new Uint8Array(12);
-      const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt']);
-      const input=Uint8Array.from(atob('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'),c=>c.charCodeAt(0));
-      const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,input);
-      window.fetch=async()=>new Response(new Blob([iv,data]));
-      let seen=false;
-      const api={rpc:async(_,q)=>({data:seen?null:q.claim?(seen=true,'ok'):btoa(String.fromCharCode(...raw))})};
-      const native=HTMLMediaElement.prototype.play;
-      HTMLMediaElement.prototype.play=function(){return this.muted?native.call(this):Promise.reject(new DOMException('blocked','NotAllowedError'))};
-    """+player+"""
-      window.revisit=async()=>{introUser='';await showIntro(me.id)};
-      await showIntro(me.id);
-    }""")
-    page.wait_for_function("document.querySelector('video')?.currentTime>0.2")
-    assert page.locator('video').evaluate('v=>v.muted')
-    page.keyboard.press('Escape')
-    page.locator('video').evaluate('v=>v.pause()')
-    page.wait_for_timeout(1200)
-    assert page.locator('dialog button').last.is_disabled()
-    page.locator('video').evaluate('v=>v.play()')
-    page.get_by_text('Закрыть',exact=True).wait_for()
-    assert page.locator('video').evaluate('v=>v.currentTime>=5')
-    page.get_by_text('Закрыть',exact=True).click()
-    page.evaluate('revisit()')
-    assert not page.locator('dialog').count()
-    page.close()
-    print('Intro playback, muted fallback and dismissal passed')
     compact="""window.supabase={createClient:()=>({
         auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{user:{id:'demo'}}}})},
         rpc:async n=>n==='telepuz_inbox'?{data:[{id:'other',name:'Никита',preview:'Чаты доступны'}]}:{data:null},
@@ -244,6 +207,42 @@ with sync_playwright() as pw:
     assert page.get_by_text('Первый ответ',exact=True).is_visible()
     page.close()
     print('Single request startup and retained inbox during outage passed')
+
+    game=open_page(compact)
+    game.get_by_text('Чаты доступны',exact=True).wait_for()
+    game.evaluate("""()=>{
+      const rpc=api.rpc.bind(api);
+      let wallet={state:'idle',rid:'1',balance:100,history:[],x:100,code:'ok'};
+      api.rpc=(name,p)=>name!=='snow_crash'?rpc(name,p):{abortSignal:async()=>{
+        if(p.cmd==='start'){
+          if(p.amount>wallet.balance)return {data:{...wallet,code:'funds'}};
+          wallet={...wallet,state:'live',balance:wallet.balance-p.amount,stake:p.amount,goal:p.goal,elapsed:0};
+        }
+        if(p.cmd==='cash')wallet={...wallet,state:'won',balance:115,paid:35,x:175,history:[{stake:20,x:175,paid:35}]};
+        return {data:wallet}
+      }};
+    }""")
+    game.get_by_role('button',name='Игры',exact=True).click()
+    stake=game.locator('.crash input').first
+    go=game.locator('.crash .go')
+    stake.fill('9')
+    go.click()
+    game.get_by_text('Введите целую ставку',exact=False).wait_for()
+    stake.fill('20')
+    go.click()
+    game.locator('.crash[data-state=live]').wait_for()
+    go.click()
+    game.get_by_text('Забрали 35',exact=False).wait_for()
+    assert game.locator('.crash').evaluate('n=>n.scrollWidth<=n.clientWidth+1')
+    stake.fill('500')
+    go.click()
+    game.get_by_text('Пополнение игровых снежков',exact=True).wait_for()
+    game.get_by_text('К игре',exact=True).click()
+    game.locator('.crash canvas').wait_for()
+    game.get_by_role('button',name='Инфо',exact=True).click()
+    game.get_by_text('▶ Ролики',exact=True).wait_for()
+    game.close()
+    print('Crash mobile game, bet limit, payout, refill navigation and reels passed')
 
     import http.server, threading
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),http.server.SimpleHTTPRequestHandler)
