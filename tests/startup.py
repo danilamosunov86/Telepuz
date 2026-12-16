@@ -277,6 +277,42 @@ with sync_playwright() as pw:
     assert game.evaluate('grants.length===2 && grants[0]===grants[1] && !!grants[0]')
     assert game.locator('.snow-info strong').inner_text()=='❄ 155'
     print('Crash admin credit, retry identity and Info sync passed')
+    game.evaluate("""()=>{
+      const rpc=api.rpc.bind(api);
+      window.swaps=[];
+      let balance=155,flakes=5,revision=10;
+      api.rpc=(name,p)=>{
+        if(name!=='exchange_snow'&&name!=='snow_crash')return rpc(name,p);
+        return {abortSignal:async()=>{
+          if(name==='exchange_snow'){
+            if(!swaps.includes(p.request_id)){
+              const n=p.to_game?p.quantity:-p.quantity;
+              balance+=n;flakes-=n;revision++;
+            }
+            swaps.push(p.request_id);
+            if(swaps.length===1)throw Error('offline');
+          }
+          return {data:{code:'ok',owner:me.id,balance,flakes,revision,state:'idle'}};
+        }};
+      };
+    }""")
+    game.get_by_role('button',name='Обмен',exact=True).click()
+    swap=game.locator('#exchange-snow')
+    qty=swap.get_by_placeholder('Количество')
+    confirm=swap.get_by_role('button',name='Обменять',exact=True)
+    qty.fill('156')
+    assert confirm.is_disabled()
+    qty.fill('20')
+    confirm.click()
+    swap.get_by_text('Проверить обмен',exact=True).click()
+    swap.get_by_text('Зачислено 20 на баланс профиля.',exact=False).wait_for()
+    assert game.evaluate('me.bubbles===25 && swaps[0]===swaps[1] && snowSnapshot.balance===135')
+    swap.locator('.swap-direction').click()
+    qty.fill('20')
+    confirm.click()
+    swap.get_by_text('Зачислено 20 на баланс Crash.',exact=False).wait_for()
+    assert game.evaluate('me.bubbles===5 && snowSnapshot.balance===155')
+    print('Exchange in both directions, insufficient funds and lost response passed')
     game.close()
     print('Crash mobile game, bet limit, payout, refill navigation and reels passed')
 
