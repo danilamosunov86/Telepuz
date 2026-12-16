@@ -204,5 +204,33 @@ with sync_playwright() as pw:
     assert not page.locator('dialog').count()
     page.close()
     print('Intro playback, muted fallback and dismissal passed')
+    compact="""window.supabase={createClient:()=>({
+        auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{user:{id:'demo'}}}})},
+        rpc:async n=>n==='telepuz_inbox'?{data:[{id:'other',name:'Никита',preview:'Чаты доступны'}]}:{data:null},
+        from(table){return new Proxy({}, {get:(t,k)=>k==='then'?(resolve=>{}):
+          k==='maybeSingle'?async()=>({data:{id:'demo',name:'Test'}}):()=>this.from(table)})}
+    })}"""
+    page=open_page(compact)
+    page.get_by_text('Чаты доступны',exact=True).wait_for()
+    assert not page.locator('#splash').count()
+    page.close()
+    print('Inbox renders without waiting for avatars or stories')
+
+    import http.server, threading
+    server=http.server.ThreadingHTTPServer(('127.0.0.1',0),http.server.SimpleHTTPRequestHandler)
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    ctx=browser.new_context()
+    page=ctx.new_page()
+    page.set_default_timeout(10000)
+    page.route('https://**/*',lambda r:r.abort())
+    page.goto('http://127.0.0.1:'+str(server.server_port)+'/',wait_until='domcontentloaded')
+    page.wait_for_function('!!navigator.serviceWorker.controller')
+    ctx.set_offline(True)
+    page.reload(wait_until='domcontentloaded')
+    page.get_by_text('Вход в Telepuz',exact=True).wait_for()
+    assert page.evaluate("async()=> (await (await caches.open('telepuz-shell-0.16.2')).keys()).length") == 2
+    ctx.close()
+    server.shutdown()
+    print('Offline shell and SDK loaded without caching user data')
     browser.close()
     print('Stalled script timeout passed')
