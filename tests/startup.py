@@ -37,6 +37,26 @@ with sync_playwright() as pw:
     page.close()
     print('Failed SDK and user retry passed')
 
+    movie=browser.new_page(viewport={'width':375,'height':750},service_workers='block')
+    movie.set_default_timeout(10000)
+    movie.route('**/*',lambda r:r.abort())
+    movie.route(url,lambda r:r.fulfill(status=200,content_type='text/html',body=html))
+    movie.route(url+'vendor/supabase-2.49.4.js',lambda r:r.fulfill(content_type='application/javascript',body=sdk))
+    movie.route(url+'winter-017.mp4',lambda r:r.fulfill(content_type='video/mp4',path='winter-017.mp4'))
+    movie.goto(url)
+    overlay=movie.locator('#winter-film')
+    overlay.wait_for(state='visible')
+    assert overlay.locator('button').last.is_disabled()
+    movie.get_by_role('button',name='Закрыть',exact=True).wait_for()
+    assert overlay.locator('video').evaluate('v=>v.currentTime')>=5
+    movie.get_by_role('button',name='Закрыть',exact=True).click()
+    movie.reload()
+    movie.get_by_text('Вход в Telepuz',exact=True).wait_for()
+    movie.wait_for_timeout(700)
+    assert not overlay.count()
+    movie.close()
+    print('Winter film playback, five second gate and one-time display passed')
+
     pending='new Promise(()=>{})'
     page=open_page('window.supabase={createClient:()=>({auth:{onAuthStateChange(){},getSession:()=>'+pending+'}})}')
     page.get_by_role('button',name='Повторить',exact=True).wait_for(timeout=12500)
