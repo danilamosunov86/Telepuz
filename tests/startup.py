@@ -438,6 +438,7 @@ with sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     role='owner'
+    photos={}
     def preview(r):
         path = r.request.url.split('?')[0]
         if path.startswith(url+'beta/'):
@@ -449,7 +450,15 @@ with sync_playwright() as pw:
             headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'}
             if r.request.method=='OPTIONS' or r.request.post_data_json['cmd']=='lock':
                 return r.fulfill(headers=headers,json={})
-            return r.fulfill(headers=headers,json=dict(id='demo',boss=role=='owner',rights=['moderate'] if role=='mod' else [],vip=True,stars=3000,snow=200,day='2026-12-17',holiday=True,people=[dict(id='demo',nick='tester',name='Test',creator=role=='owner',wallet=dict(stars=3000,snow=200) if role=='owner' else None,active=True,theme='night',badge='✦',frame='none'),dict(id='second',name='Guest',nick='guest',active=True,rights=[],warnings=0)],rooms=[dict(id=1,title='Общая беседа',owner='demo',kind='group')],room=1,catalog=[dict(id=1,title='Сова',emoji='🦉',price=50,cap=500,issued=0)],tasks=[0,0],devices=[]))
+            req=r.request.post_data_json
+            if req['cmd']=='avatar':
+                photos.clear()
+                if req['args']['kind']=='set':
+                    photos['rev']=req['args']['text']
+                return r.fulfill(headers=headers,json={})
+            if req['cmd']=='photos':
+                return r.fulfill(headers=headers,json={'photos':photos})
+            return r.fulfill(headers=headers,json=dict(id='demo',boss=role=='owner',rights=['moderate'] if role=='mod' else [],vip=True,stars=3000,snow=200,day='2026-12-17',holiday=True,people=[dict(id='demo',nick='tester',photoRev='rev' if photos else None,name='Test',creator=role=='owner',wallet=dict(stars=3000,snow=200) if role=='owner' else None,active=True,theme='night',badge='✦',frame='none'),dict(id='second',name='Guest',nick='guest',active=True,rights=[],warnings=0)],rooms=[dict(id=1,title='Общая беседа',owner='demo',kind='group')],room=1,catalog=[dict(id=1,title='Сова',emoji='🦉',price=50,cap=500,issued=0)],tasks=[0,0],devices=[]))
         r.abort()
     page.route('**/*',preview)
     page.goto(url+'beta/')
@@ -478,5 +487,23 @@ with sync_playwright() as pw:
             button('Отправить жалобу').wait_for()
             assert not page.get_by_text('Админ-панель',exact=True).count()
     assert not errors, errors
+    page.locator('nav').get_by_role('button',name='Обзор',exact=True).click()
+    sample=page.screenshot()
+    button('Изменить фото').click()
+    page.locator('dialog input[type=file]').set_input_files({'name':'test.png','mimeType':'image/png','buffer':sample})
+    page.locator('dialog canvas').wait_for()
+    page.locator('dialog input[type=range]').press('ArrowRight')
+    page.get_by_role('button',name='Сохранить фото').click()
+    page.locator('.photoButton img').wait_for()
+    assert photos['rev'].startswith('/9j/') and len(photos['rev'])<=65536
+    page.reload()
+    page.locator('.photoButton img').wait_for()
+    page.locator('.photoButton').click()
+    page.once('dialog',lambda dialog:dialog.accept())
+    page.get_by_role('button',name='Удалить фото').click()
+    page.locator('dialog').wait_for(state='detached')
+    page.locator('.photoButton img').wait_for(state='detached')
+    assert not photos and not errors, errors
+    print('Beta avatar crop, upload, reload and removal passed')
     print('Beta mobile navigation passed for creator, moderator and tester')
     browser.close()

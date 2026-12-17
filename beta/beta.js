@@ -17,9 +17,9 @@ const icons={home:'M3 10L12 3l9 7v11h-7v-7h-4v7H3z',premium:'M3 6l5 5 4-7 4 7 5-
 function icon(key){const v=document.createElementNS('http://www.w3.org/2000/svg','svg');v.setAttribute('width',23);v.setAttribute('height',23);v.setAttribute('viewBox','0 0 24 24');v.innerHTML='<path d="'+icons[key]+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';return v}
 const pages={home:['Обзор','Новости и уведомления',home],chat:['Чаты','Беседы и каналы',chats],race:['Игры','Снежная гонка и турнир',games],shop:['Магазин','Коллекция и обмен',shop],event:['Зима','Календарь и задания',winter],premium:['Premium','Темы, значки и подарки',premium],safe:['Защита','Устройства и вход',security],admin:['Команда','Жалобы и управление',admin]};
 function logo(){const img=node('img');img.src='../IMG_0755.png';img.alt='';return node('div','brand',img,'Telepuz',tag('BETA · 0.18.0'))}
-function leave(){generation++;clean();clean=()=>{};document.querySelector('#pop')?.remove();app.replaceChildren()}
+function leave(){generation++;document.querySelector('#popPhoto')?.close();clean();clean=()=>{};document.querySelector('#pop')?.remove();app.replaceChildren()}
 function entrance(message=''){
- leave();state=null;pane=selected=query='';filter='all';tab='home';document.body.className='';const mail=input('Электронная почта','email'),pw=input('Пароль','password');mail.autocomplete='email';pw.autocomplete='current-password';
+ leave();photos.clear();state=null;pane=selected=query='';filter='all';tab='home';document.body.className='';const mail=input('Электронная почта','email'),pw=input('Пароль','password');mail.autocomplete='email';pw.autocomplete='current-password';
  const back=node('a','','Основной Telepuz ↗');back.href='../';
  const login=primary('Войти в Beta',async()=>{
  if(!pw.value||!mail.checkValidity()||!mail.value.trim())return say('Укажите почту и пароль Telepuz');
@@ -47,8 +47,11 @@ async function refresh(render=true){
  const gen=generation;try{
  const next=await rpc('state',{room});if(gen!==generation)return;
  const old=state;state=next;room=state.room;if(old&&String(old.rights)!==String(next.rights))render=true;
+ const live=new Set(state.people.map(x=>x.photoRev));
+ for(const k of photos.keys())if(!live.has(k))photos.delete(k);
+ if(!render)document.querySelectorAll('[data-person]').forEach(syncPhoto);
  if(render)draw();
- else if(old&&state.notes?.[0]?.id!==old.notes?.[0]?.id&&state.notes?.[0]){say(state.notes[0].body);if(tab==='home')draw()}
+ else if(!document.querySelector('#popPhoto')&&old&&state.notes?.[0]?.id!==old.notes?.[0]?.id&&state.notes?.[0]){say(state.notes[0].body);if(tab==='home')draw()}
  }catch(e){if(!app.childElementCount||!state&&!app.querySelector('.login'))entrance('Проверьте подключение и повторите вход.');say(e.message)}
 }
 async function act(cmd,args={},notice='Готово'){
@@ -59,7 +62,98 @@ async function act(cmd,args={},notice='Готово'){
 function move(name){tab=name;draw();scrollTo(0,0)}
 const who=id=>state.people.find(x=>x.id===id)||{name:'Бывший участник',nick:'—'},nickname=id=>'@'+who(id).nick;
 const members=(self=true)=>state.people.filter(x=>x.active&&(self||x.id!==state.id)).sort((x,y)=>Number(y.id===state.id)-Number(x.id===state.id)).map(x=>[x.id,'@'+x.nick+(x.id===state.id?' · вы':'')]);
-function face(id){const x=who(id);return row(node('span','avatar '+(x.frame||'')+(x.motion?' moving':''),(x.name||'?').slice(0,1)),div(b(x.name+' '+(x.badge||'')),sm('@'+x.nick)))}
+const photos=new Map(),fetching=new Set();
+let photoTimer;
+function portrait(id){
+ const x=who(id),el=node('span','avatar '+(x.frame||'')+(x.motion?' moving':''),(x.name||'?').slice(0,1));
+ el.dataset.person=id;
+ syncPhoto(el);
+ return el
+}
+function syncPhoto(el){
+ const x=who(el.dataset.person),key=x.photoRev;
+ if(el.dataset.rev!==(key||'')){
+  el.dataset.rev=key||'';el.textContent=(x.name||'?').slice(0,1)
+ }
+ if(!key||el.querySelector('img'))return;
+ if(photos.has(key)){
+  const img=node('img');img.alt='';img.src='data:image/jpeg;base64,'+photos.get(key);
+  img.onerror=()=>el.textContent=(x.name||'?').slice(0,1);
+  el.replaceChildren(img)
+ }else if(!fetching.has(key)){
+  clearTimeout(photoTimer);photoTimer=setTimeout(loadPhotos,25)
+ }
+}
+async function loadPhotos(){
+ if(!state)return;
+ const keys=[...new Set(Array.from(document.querySelectorAll('[data-rev]'),x=>x.dataset.rev))].filter(k=>k&&!photos.has(k)&&!fetching.has(k));
+ for(let i=0;i<keys.length;i+=24){
+  const batch=keys.slice(i,i+24),uid=state?.id;if(!uid)return;
+  batch.forEach(k=>fetching.add(k));
+  try{
+   const data=await rpc('photos',{keys:batch});
+   if(state?.id!==uid)return;
+   for(const [key,value] of Object.entries(data.photos))photos.set(key,value);
+   document.querySelectorAll('[data-rev]').forEach(syncPhoto)
+  }catch{return}finally{batch.forEach(k=>fetching.delete(k))}
+ }
+}
+function face(id){const x=who(id);return row(portrait(id),div(b(x.name+' '+(x.badge||'')),sm('@'+x.nick)))}
+function editPhoto(){
+ const dialog=node('dialog','photoDialog'),file=input('Фотография','file'),zoom=input('Масштаб','range'),canvas=node('canvas');
+ dialog.id='popPhoto';dialog.setAttribute('aria-label','Фото профиля');
+ file.accept='image/*';file.hidden=true;zoom.min=1;zoom.max=4;zoom.step=.01;zoom.value=1;
+ canvas.width=canvas.height=320;canvas.setAttribute('aria-label','Предпросмотр фото');
+ const ctx=canvas.getContext('2d',{alpha:false}),hint=sm('Фото увидят только участники Beta.'),preview=node('div','photoView',portrait(state.id)),controls=div(canvas,sm('Перетащите фото и настройте масштаб'),zoom);
+ let img=null,dx=0,dy=0,drag=null,version=0;
+ function paint(){
+  if(!img)return;
+  const scale=320/Math.min(img.naturalWidth,img.naturalHeight)*Number(zoom.value),w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+  dx=Math.max((320-w)/2,Math.min((w-320)/2,dx));dy=Math.max((320-h)/2,Math.min((h-320)/2,dy));
+  ctx.fillStyle='#27234e';ctx.fillRect(0,0,320,320);ctx.drawImage(img,(320-w)/2+dx,(320-h)/2+dy,w,h)
+ }
+ zoom.oninput=paint;
+ canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,dx,dy]};
+ canvas.onpointermove=e=>{if(!drag)return;const ratio=320/canvas.clientWidth;dx=drag[2]+(e.clientX-drag[0])*ratio;dy=drag[3]+(e.clientY-drag[1])*ratio;paint()};
+ canvas.onlostpointercapture=()=>drag=null;
+ const pick=btn('Выбрать фото',()=>file.click()),cancel=mini('Отмена',()=>dialog.close());
+ async function send(kind){
+  if(pending)return;
+  let text='';
+  if(kind==='set'){
+   if(!img)return;
+   for(const quality of [.9,.78,.64,.5,.36,.25]){
+    text=canvas.toDataURL('image/jpeg',quality).split(',')[1];if(text.length<=65536)break
+   }
+   if(text.length>65536){hint.textContent='Не удалось сжать фото. Выберите другое.';return}
+  }
+  pending=true;pick.disabled=cancel.disabled=remove.disabled=save.disabled=true;
+  hint.textContent='Сохранение…';
+  try{
+   await rpc('avatar',{kind,text});dialog.close();await refresh();say(kind==='set'?'Аватарка обновлена':'Аватарка удалена')
+  }catch(e){hint.textContent=e.message}
+  finally{pending=false;pick.disabled=cancel.disabled=remove.disabled=save.disabled=false}
+ }
+ const save=primary('Сохранить фото',()=>send('set')),remove=btn('Удалить фото',()=>confirm('Удалить аватарку в Beta?')&&send('remove'),'danger');
+ dialog.oncancel=e=>{if(pending)e.preventDefault()};
+ controls.hidden=save.hidden=true;
+ file.onchange=async()=>{
+  const f=file.files[0];file.value='';if(!f)return;
+  const v=++version;save.disabled=false;
+  if(f.size>20*1024*1024||!f.type.startsWith('image/')||f.type.includes('svg')){hint.textContent='Выберите фотографию до 20 МБ.';return}
+  const url=URL.createObjectURL(f),pic=new Image();pic.src=url;save.disabled=true;hint.textContent='Загружаем фото…';
+  try{
+   await pic.decode();if(v!==version||!dialog.open)return;
+   if(!pic.naturalWidth||!pic.naturalHeight)throw Error();
+   img=pic;dx=dy=0;zoom.value=1;preview.hidden=remove.hidden=true;controls.hidden=save.hidden=false;
+   paint();hint.textContent='В Beta сохранится только выбранный кадр.'
+  }catch{if(v===version)hint.textContent='Не удалось открыть фото. Попробуйте JPEG или PNG.'}
+  finally{URL.revokeObjectURL(url);if(v===version)save.disabled=false}
+ };
+ dialog.onclose=()=>{img=null;dialog.remove()};
+ dialog.append(div(between(h('Фото профиля'),cancel),preview,controls,file,pick,save,who(state.id).photoRev&&remove,hint));
+ document.body.append(dialog);dialog.showModal()
+}
 function draw(){
  leave();const my=who(state.id);
  pages.admin[0]=staff()?'Админ-панель':'Обращения';
@@ -73,7 +167,7 @@ function home(){
  for(const [key,[name,desc]] of Object.entries(pages).slice(1)){const link=btn(icon(key),()=>move(key),'cardbtn');link.append(node('span','',name,sm(desc)),b('›'));list.append(link)}
  const notes=card(between(h('События'),mini('Обновить',()=>refresh())));
  for(const n of arr(state.notes).slice(0,6))notes.append(item(n.body,sm(date(n.ts))));
- return div(node('section','hero',tag('СЕЗОН 01   /   BETA'),title('Снежная гонка'),p('Лови звёзды на спуске. Набери 90 очков за заезд и получи награду недели.'),primary('На старт →',()=>move('race'))),between(face(state.id),tag(state.boss?'СОЗДАТЕЛЬ':state.vip?'PREMIUM':'ТЕСТЕР')),list,notes)
+ return div(node('section','hero',tag('СЕЗОН 01   /   BETA'),title('Снежная гонка'),p('Лови звёзды на спуске. Набери 90 очков за заезд и получи награду недели.'),primary('На старт →',()=>move('race'))),between(btn(face(state.id),editPhoto,'photoButton'),mini('Изменить фото',editPhoto),tag(state.boss?'СОЗДАТЕЛЬ':state.vip?'PREMIUM':'ТЕСТЕР')),list,notes)
 }
 function premium(){
  const my=who(state.id),to=choose('Для кого',members()),themes=choose('Тема',[['night','Полярная ночь'],['ice','Северное сияние'],['berry','Ягодный закат']]),badge=choose('Значок',['✦','👑','💎','🌙'].map(v=>[v,v])),motion=checkbox('Анимация аватара',my.motion);
@@ -270,7 +364,7 @@ function chats(){
  const bottom=flow.scrollHeight-flow.scrollTop-flow.clientHeight<50,old=flow.scrollTop;flow.replaceChildren();
  if(!state.messages)flow.append(sm('Начните беседу в Beta.'));
  for(const m of arr(state.messages)){
- const el=node('div','bubble '+(m.author===state.id?'mine':''),sm(nickname(m.author)+' '+(who(m.author).badge||'')+' · '+date(m.ts)),m.original&&sm('Переслано от '+nickname(m.original)),p(m.body));
+ const el=node('div','bubble '+(m.author===state.id?'mine':''),row(portrait(m.author),sm(nickname(m.author)+' '+(who(m.author).badge||'')+' · '+date(m.ts))),m.original&&sm('Переслано от '+nickname(m.original)),p(m.body));
  if(m.kind!=='text')el.append(btn('▶ Открыть',async()=>{const f=await rpc('media',{room,msg:m.id});const v=node(m.kind);v.controls=true;v.playsInline=true;v.src=f.url;el.append(v);await v.play()},'mini'));
  const reacts=Object.values(m.reacts||{});if(reacts.length)el.append(sm(reacts.join(' ')));
  const actions=node('details','',node('summary','','Реакции и действия'));
@@ -312,7 +406,7 @@ async function credential(enroll){
  return c.toJSON()
 }
 function lockPage(d){
- leave();state=null;
+ leave();photos.clear();state=null;
  const pin=input('PIN Beta','password'),code=input('Код аутентификатора');pin.inputMode=code.inputMode='numeric';
  const unlock=async bio=>{await rpc('unlock',{pin:pin.value,code:code.value,response:bio?await credential(false):undefined});await refresh()};
  app.append(node('div','login',card(logo(),h('Подтвердите вход в Beta'),d.pin&&pin,d.otp&&code,primary('Разблокировать',()=>unlock(false)),d.bio&&btn('Ключ устройства',()=>unlock(true)),btn('Другой аккаунт',logout))))

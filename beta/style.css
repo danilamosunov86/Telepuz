@@ -8,3 +8,12 @@
 .stat{flex:1;min-width:76px;padding:8px 3px}.stat small{font-size:12px}
 .paneltabs,.roster{display:flex;flex-wrap:wrap;gap:7px;min-width:0}.paneltabs button{flex:1 1 124px;padding:9px;font-size:14px}
 .roster{max-height:174px;overflow:auto;padding-bottom:5px}.roster button{padding:8px 12px;overflow-wrap:anywhere;font-size:14px}
+
+.avatar{overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover}.bubble .avatar{width:28px;height:28px;font-size:14px}
+.photoButton{border:none;background:none;text-align:left;padding:5px;overflow-wrap:anywhere}
+.photoDialog{background:var(--panel);color:var(--ink);border:1px solid #ffffff24;border-radius:26px;width:min(410px,94vw);padding:20px;max-height:92dvh}
+.photoDialog::backdrop{background:#060821bd;backdrop-filter:blur(8px)}
+.photoDialog [hidden]{display:none!important}.photoView{text-align:center;padding:12px}
+.photoView .avatar{width:124px;height:124px;font-size:48px}
+.photoDialog canvas{width:min(100%,32dvh);height:auto;aspect-ratio:1;justify-self:center;cursor:grab;border-radius:50%;box-shadow:0 0 0 3px #ab93ff}
+.photoDialog input[type=range]{accent-color:var(--mint);padding:0}
