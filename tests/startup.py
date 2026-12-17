@@ -379,6 +379,23 @@ with sync_playwright() as pw:
     assert wallet.evaluate('n=>n.scrollWidth<=n.clientWidth+1')
     assert w.evaluate("operations.join(',')")== 'daily,redeem,send,buy,display'
     tap('Закрыть')
+    w.evaluate("""()=>{
+      api.functions={invoke:async(n,p)=>{
+        if(n!=='telegram-login')throw Error('wrong endpoint');
+        if(p.body.action==='stars_status')return {data:{ok:true}};
+        if(p.body.action==='stars_invoice'&&p.body.price===100)return {data:{url:'https://t.me/$test',price:100,amount:110,order:'sample'}};
+        throw Error('unexpected package')
+      }};
+    }""")
+    w.get_by_role('button',name='💎 Магазин доната',exact=True).click()
+    w.get_by_role('button',name='110 ❄ за 100 ⭐',exact=True).click()
+    create=w.get_by_role('button',name='Создать счёт',exact=True)
+    assert create.is_disabled()
+    w.get_by_label('Принимаю условия покупки').check()
+    create.click()
+    assert w.get_by_role('link',name='Оплатить 100 ⭐ в Telegram ↗').get_attribute('href')=='https://t.me/$test'
+    assert w.evaluate("operations.join(',')")== 'daily,redeem,send,buy,display'
+    print('Stars checkout and consent passed')
     w.close()
     print('Wallet mobile flow, rewards, codes, transfers, gifts, profile and history passed')
 

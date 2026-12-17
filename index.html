@@ -1437,6 +1437,7 @@ function winterWallet(mode='home',recipient=null){
    const links=el('div','','w-buttons');
    links.append(button('Перевести',()=>load('send')),button('Обмен',()=>{d.close();exchangeSnow()}),button('Подарить',()=>load('shop')));
    money.append(el('p','Снежинки профиля'),el('strong','❄ '+fmt(wallet.flakes)),links);
+   money.append(el('p','Покупные · '+fmt(wallet.paid??0)+' ❄'),button('⭐ Пополнить через Telegram',()=>{d.close();donateStore()}));
    const daily=card('Ежедневная награда'),days=el('div','','w-days');
    wallet.rewards.forEach((v,i)=>{
      const n=i+1,done=n<wallet.day||(n===wallet.day&&wallet.claimed);
@@ -1482,13 +1483,16 @@ function winterWallet(mode='home',recipient=null){
  }
  function shop(){
    const choose=recipientBox(true);
-   body.append(el('h3','Коллекция «Север» · '+fmt(wallet.flakes)+' ❄'));
+   const source=el('select');source.setAttribute('aria-label','Списать снежинки');source.style.cssText='width:100%;padding:12px;border-radius:12px;font:inherit';
+   source.append(new Option('Обычные · '+fmt(wallet.flakes)+' ❄','free'),new Option('Покупные · '+fmt(wallet.paid??0)+' ❄','paid'));
+   body.append(el('h3','Коллекция «Север»'),el('p','С какого баланса списать снежинки?'),source);
    const grid=el('div','','w-grid');body.append(grid);
    for(const g of wallet.catalog){
      const tile=card('',grid);
      const buy=main(g.issued>=g.edition?'Тираж закончился':'Купить · '+g.price+' ❄',()=>{
-       if(wallet.flakes<g.price)return notify('Недостаточно снежинок. Откройте «Баланс» для обмена.');
-       choose((to,label)=>act('buy',{...to,sku:g.sku},'Купить «'+g.title+'» '+label+' за '+g.price+' ❄?',to.target?'history':'mine'))
+       const paid=source.value==='paid';
+       if((paid?(wallet.paid??0):wallet.flakes)<g.price)return notify('На выбранном балансе недостаточно снежинок.');
+       choose((to,label)=>act('buy',{...to,sku:g.sku,source:paid?'paid':'free'},'Купить «'+g.title+'» '+label+' за '+g.price+(paid?' покупных ❄?':' обычных ❄?'),to.target?'history':'mine'))
      });
      buy.disabled=g.issued>=g.edition;
      tile.append(winterGem(g.sku),el('strong',g.title),el('small','Осталось '+(g.edition-g.issued)+' из '+g.edition),buy);
@@ -1519,7 +1523,7 @@ function winterWallet(mode='home',recipient=null){
        if(!list.length&&!before)log.append(el('p','Операций пока нет.'));
        for(const entry of list){
          const row=el('div','','w-entry'),head=el('div','','w-line');
-         const unit=entry.unit==='balls'?'снеж. Crash':'❄';
+         const unit=entry.unit==='paid'?'покупных ❄':entry.unit==='balls'?'снеж. Crash':'❄';
          head.append(el('span',entry.kind),el('b',entry.unit==='gift'?'🎁':(entry.delta>0?'+':'')+fmt(entry.delta)+' '+unit));
          row.append(head);if(entry.detail)row.append(el('small',entry.detail));
          row.append(el('small',date(entry.created)+(entry.remaining==null?'':' · Остаток '+fmt(entry.remaining)+' '+unit)));
@@ -1621,7 +1625,74 @@ function openNews(item){let modal=el('div','','news-modal'),article=el('article'
 async function reelSocial(item,info){let bar=el('div','','reel-social'),like=button('♡',run(async()=>{like.disabled=true;try{if(liked)check(await api.from('reel_likes').delete().eq('reel_id',item.id).eq('owner',me.id));else check(await api.from('reel_likes').insert({reel_id:item.id,owner:me.id}));await refresh()}finally{like.disabled=false}})),comments=button('💬',run(async()=>{if(panel.hidden){panel.hidden=false;await load()}else panel.hidden=true})),panel=el('div','','reel-comments'),list=el('div',''),input=field('Написать комментарий…');let liked=false;panel.hidden=true;input.maxLength=500;let send=button('Отправить',run(async()=>{let body=input.value.trim();if(!body)return;send.disabled=true;try{check(await api.from('reel_comments').insert({reel_id:item.id,owner:me.id,body}));input.value='';await load();await refresh()}finally{send.disabled=false}}));async function refresh(){let a=await api.from('reel_likes').select('*',{count:'exact',head:true}).eq('reel_id',item.id),b=await api.from('reel_likes').select('owner').eq('reel_id',item.id).eq('owner',me.id).maybeSingle(),c=await api.from('reel_comments').select('*',{count:'exact',head:true}).eq('reel_id',item.id);check(a);check(b);check(c);liked=!!b.data;like.textContent=(liked?'♥':'♡')+' '+a.count;like.classList.toggle('liked',liked);comments.textContent='💬 '+c.count}async function load(){let rows=check(await api.from('reel_comments').select('*').eq('reel_id',item.id).order('id',{ascending:false}).limit(100));list.replaceChildren();if(!rows.length)list.append(el('p','Комментариев пока нет','muted'));for(let c of rows){let p=await api.from('profiles').select('username').eq('id',c.owner).maybeSingle(),row=el('div','','reel-comment');row.append(el('strong','@'+(p.data?.username||'user')),el('p',c.body));if(c.owner===me.id||(me.admin&&!isCreator({id:c.owner})))row.append(button('Удалить',run(async()=>{check(await api.from('reel_comments').delete().eq('id',c.id));await load();await refresh()})));if(c.owner!==me.id)row.append(button('Жалоба',run(async()=>{let reason=prompt('Причина жалобы');if(reason?.trim())check(await api.from('user_reports').insert({reporter:me.id,target:c.owner,reason:('Комментарий #'+c.id+': '+reason).slice(0,1000)}))})));list.append(row)}}bar.append(like,comments);panel.append(el('h3','Комментарии'),list,input,send);info.append(bar,panel);await refresh()}
 async function reelsPage(s){$('top').hidden=true;let head=el('div','','glass pad'),f=document.createElement('input'),caption=field('Описание ролика');f.type='file';f.accept='video/mp4,video/quicktime,video/webm';caption.maxLength=300;let status=el('p','','muted');let publish=button('＋ Опубликовать ролик',run(async()=>{let file=f.files[0];if(!file)throw Error('Выберите видео');if(file.size>10485760)throw Error('Максимум 10 МБ');let type=file.type||'video/mp4';if(!['video/mp4','video/quicktime','video/webm'].includes(type))throw Error('Выберите MP4, MOV или WebM');let path=me.id+'/'+crypto.randomUUID()+'.'+({'video/mp4':'mp4','video/quicktime':'mov','video/webm':'webm'}[type]);publish.disabled=true;status.textContent='Загружаем ролик…';try{check(await api.storage.from('reels').upload(path,file,{contentType:type}));try{check(await api.from('reels').insert({owner:me.id,path,caption:caption.value.trim()}))}catch(e){await api.storage.from('reels').remove([path]);throw e}await render()}finally{publish.disabled=false;status.textContent=''}}));let upload=el('details','','reel-upload');upload.append(el('summary','＋ Новый ролик'),el('p','Видео до 10 МБ'),f,caption,publish,status);head.className='reel-head';head.append(upload);s.append(head);let feed=el('div','','reels-feed');s.append(feed);let observer=new IntersectionObserver(entries=>{for(let e of entries){let v=e.target.querySelector('video');if(!v)continue;if(e.isIntersecting&&e.intersectionRatio>=.65&&feed.isConnected&&!document.hidden)v.play().catch(()=>{});else v.pause()}},{root:feed,threshold:[0,.65]});let cleanup=new MutationObserver(()=>{if(!feed.isConnected){observer.disconnect();cleanup.disconnect();for(let v of feed.querySelectorAll('video'))v.pause()}});cleanup.observe(s,{childList:true});let rows=check(await api.from('reels').select('*').order('id',{ascending:false}).limit(30));if(!rows.length)feed.append(el('p','Пока нет роликов. Опубликуй первый!','muted'));for(let item of rows){let card=el('article','','reel-card'),v=document.createElement('video');card.id='reel-'+item.id;v.controls=true;v.playsInline=true;v.loop=true;v.preload='metadata';v.muted=true;let url=await api.storage.from('reels').createSignedUrl(item.path,3600);if(url.data)v.src=url.data.signedUrl;v.addEventListener('play',()=>{for(let other of feed.querySelectorAll('video'))if(other!==v)other.pause()});let p=await api.from('profiles').select('username,name').eq('id',item.owner).maybeSingle();let info=el('div','','reel-info');info.append(el('strong','@'+(p.data?.username||'user')),el('p',item.caption));if(item.owner===me.id||(me.admin&&!isCreator({id:item.owner})))info.append(button('Удалить',run(async()=>{if(!confirm('Удалить ролик?'))return;check(await api.from('reels').delete().eq('id',item.id));if(item.owner===me.id)await api.storage.from('reels').remove([item.path]);await render()})));if(item.owner!==me.id)info.append(button('Пожаловаться',run(async()=>{let reason=prompt('Причина жалобы');if(reason&&reason.trim())check(await api.from('user_reports').insert({reporter:me.id,target:item.owner,reason:('Ролик #'+item.id+': '+reason).slice(0,1000)}));})));let views=el('span','👁 —','reel-views');info.append(views);async function countViews(){let q=await api.from('reel_views').select('*',{count:'exact',head:true}).eq('reel_id',item.id);if(!q.error)views.textContent='👁 '+q.count}let counted=false,busy=false;v.addEventListener('timeupdate',async()=>{if(counted||busy||v.currentTime<Math.min(2,v.duration||2)||document.hidden||!card.isConnected)return;busy=true;try{let q=await api.from('reel_views').insert({reel_id:item.id,owner:me.id});if(!q.error||q.error.code==='23505'){counted=true;await countViews()}}finally{busy=false}});card.append(v,info);feed.append(card);await reelSocial(item,info);await countViews();observer.observe(card)}}
 let helpTimer=null,helpNoticeIds=null;function helpRPC(action,tid=null,category=null,content=null){return api.rpc('help_action',{action_name:action,tid,category_name:category,content}).then(check)}function helpShell(title){clearInterval(helpTimer);peer=null;chat=-1;reset(title);nav();$('top').hidden=true;let p=el('div','','glass pad help-panel');screen().append(p);p.append(button('‹ Назад',run(async()=>{clearInterval(helpTimer);tab=3;await render()})));return p}async function helpCenter(staff=false){let p=helpShell(staff?'Панель команды':'Техподдержка');p.append(el('h2',staff?(isCreator(me)?'Центр создателя':me.head_admin?'Панель главного администратора':me.admin?'Панель администратора':me.moderator?'Панель модератора':'Панель техподдержки'):'Помощь Telepuz'));if(!staff){p.append(el('p','Автоматический помощник ответит, пока вы ждёте специалиста. Не отправляйте пароли и коды.'),button('Техническая проблема',run(async()=>helpChat(await helpRPC('create',null,'technical'),false))),button('Жалоба или нарушение',run(async()=>helpChat(await helpRPC('create',null,'moderation'),false))))}let list=el('div','');p.append(list);let busy=false;async function refresh(){if(!p.isConnected){clearInterval(helpTimer);return}if(busy)return;busy=true;try{let q=api.from('help_tickets').select('*').order('id',{ascending:false}).limit(100);if(!staff)q=q.eq('owner',me.id);let rows=check(await q);if(staff)rows=rows.filter(t=>t.owner!==me.id&&(me.admin||(t.category==='technical'&&me.support)||(t.category==='moderation'&&me.moderator)));list.replaceChildren(el('h3',staff?'Очередь обращений':'Мои обращения'));if(!rows.length)list.append(el('p','Обращений пока нет','muted'));for(let t of rows){let label='#'+t.id+' · '+(t.category==='technical'?'Техника':'Модерация')+' · '+({waiting:'Ожидает',active:'В работе',closed:'Закрыто'}[t.status]);let row=el('div','','help-ticket');row.append(el('strong',label));if(staff&&t.status==='waiting')row.append(button('Принять',run(async()=>{await helpRPC('claim',t.id);await helpChat(t.id,true)})));else row.append(button('Открыть',run(()=>helpChat(t.id,staff))));list.append(row)}}finally{busy=false}}await refresh();helpTimer=setInterval(()=>refresh().catch(()=>{}),5000)}async function helpChat(id,staff){let p=helpShell('Обращение #'+id),status=el('p','','muted'),list=el('div','','help-messages'),input=field('Сообщение…');input.maxLength=2000;let send=button('Отправить',run(async()=>{let body=input.value.trim();if(!body)return;send.disabled=true;try{await helpRPC('send',id,null,body);input.value='';await refresh()}finally{send.disabled=false}}));let close=button('Закрыть обращение',run(async()=>{if(confirm('Закрыть обращение?')){await helpRPC('close',id);await helpCenter(staff)}}));p.append(button('К списку обращений',run(()=>helpCenter(staff))),status,list,input,send,close);let signature='',busy=false;async function refresh(){if(!p.isConnected){clearInterval(helpTimer);return}if(busy)return;busy=true;try{let t=check(await api.from('help_tickets').select('*').eq('id',id).single());status.textContent=({waiting:'🤖 Ожидаем специалиста',active:'🟢 Специалист подключён',closed:'Обращение закрыто'}[t.status]);let writable=t.status!=='closed'&&(t.owner===me.id||t.agent===me.id);input.hidden=send.hidden=!writable;close.hidden=t.status==='closed'||!(writable||me.admin);let rows=check(await api.from('help_messages').select('*').eq('ticket_id',id).order('id',{ascending:false}).limit(100));let sig=rows.map(x=>x.id).join(',');if(sig===signature)return;signature=sig;list.replaceChildren();for(let m of rows.reverse()){let b=el('div','','help-message '+(m.sender===me.id?'own':''));b.append(el('strong',m.kind==='bot'?'🤖 Ассистент Telepuz':m.kind==='staff'?'🎧 Специалист':'Пользователь'),el('p',m.body));list.append(b)}list.scrollTop=list.scrollHeight}finally{busy=false}}await refresh();helpTimer=setInterval(()=>refresh().catch(()=>{}),3000)}async function pollHelp(){if(!me||me.banned||!(me.admin||me.support||me.moderator)){helpNoticeIds=null;return}let q=await api.from('help_tickets').select('id,owner,category').eq('status','waiting').limit(100);if(q.error)return;let ids=q.data.filter(t=>t.owner!==me.id&&(me.admin||(me.support&&t.category==='technical')||(me.moderator&&t.category==='moderation'))).map(t=>t.id);if(helpNoticeIds&&helpNoticeIds.uid===me.id)for(let id of ids)if(!helpNoticeIds.ids.includes(id))noticeToast('🎧 Новое обращение','Откройте панель команды');helpNoticeIds={uid:me.id,ids}}
-function donateStore(game=false){peer=null;chat=-1;tab=3;reset('Telepuz Store');nav();$('top').hidden=true;let p=el('div','','glass pad donate-store');p.append(button('‹ Назад',run(async()=>{tab=game===true?5:3;await render()})),el('h2','💎 Telepuz Store'));if(game===true)p.append(el('p','Пополнение игровых снежков'));snowShop(p);p.append(button('🎁 Коллекционные подарки',()=>winterWallet('shop')),el('p','Добровольные пожертвования через Tribute. Снежинки и Premium пока в тестовом режиме.','muted'));for(let [name,price] of [['❄️ 100 снежинок','49 ₽'],['❄️ 500 снежинок','199 ₽'],['❄️ 1000 снежинок','349 ₽'],['👑 Premium · 30 дней','149 ₽'],['💜 Поддержать проект','от 100 ₽']]){let card=el('div','','donate-card');card.append(el('strong',name),el('span',price),button(name.startsWith('💜')?'Пожертвовать':'Выбрать',()=>{if(name.startsWith('💜')){location.href='https://t.me/tribute/app?startapp=dWlJ';return}let panel=el('div','','glass pad');panel.append(el('h3',name+' · '+price),el('p','Выберите способ оплаты. Все способы пока демонстрационные.'));for(let method of ['СБП','Банковская карта','Telegram Stars'])panel.append(button(method+' · Не подключено',()=>alert('Платёжный сервис пока не подключён. Деньги не списаны.')));panel.append(button('Тестовая покупка',()=>alert('Демонстрация завершена. Деньги не списаны, товары не начислены.')),button('Закрыть',()=>panel.remove()));p.querySelector('.donate-checkout')?.remove();panel.classList.add('donate-checkout');p.append(panel);panel.scrollIntoView({block:'nearest'})}));p.append(card)}if(isCreator(me))p.append(el('h3','Управление магазином'),el('p','Сбор пожертвований подключён через Tribute. История выплат доступна в Tribute; автоматическое начисление товаров и промокоды пока недоступны.','muted'));screen().append(p)}
+function starShop(p){
+ const uid=me.id,box=el('section','','w-card'),balance=el('h3','Покупные снежинки'),status=el('p','Проверяем Telegram…','muted'),list=el('div'),detail=el('div');
+ const current=()=>box.isConnected&&uid===me?.id&&!me.banned;
+ const packs=[[50,50],[100,110],[250,300],[500,650],[1000,1400]];
+ const choices=[];let busy=false,ready=false,seq=0;
+ const setEnabled=()=>choices.forEach(b=>b.disabled=busy||!ready);
+ async function request(action,price){
+   const {data,error}=await api.functions.invoke('telegram-login',{body:{action,price}});
+   if(error||!data)throw Error();
+   return data
+ }
+ async function refresh(){
+   const id=++seq;
+   try{
+    const w=await winterRpc('wallet');
+    if(current()&&id===seq)balance.textContent='Покупные снежинки · '+w.paid+' ❄';
+   }catch{if(current())balance.textContent='Баланс временно недоступен'}
+ }
+ async function checkStars(){
+   if(busy)return;
+   busy=true;setEnabled();status.textContent='Проверяем Telegram…';
+   try{ready=(await request('stars_status')).ok===true}catch{ready=false}
+   status.textContent=ready?'Telegram Stars подключены':'Не удалось проверить Telegram. Повторите позже.';
+   busy=false;setEnabled()
+ }
+ async function prepare(price,amount){
+   if(busy||!ready||!current())return;
+   detail.replaceChildren();
+   const title=el('h3',amount+' ❄ за '+price+' ⭐'),consent=el('input');consent.type='checkbox';consent.style.cssText='width:auto;display:inline;margin-right:8px';
+   const label=el('label','Принимаю условия покупки');label.prepend(consent);
+   const create=button('Создать счёт',async()=>{
+    if(!current()||busy||!consent.checked||!detail.contains(create))return;
+    busy=true;setEnabled();create.disabled=consent.disabled=true;create.textContent='Создаём счёт…';
+    try{
+     const r=await request('stars_invoice',price);
+     if(!current())return;
+     if(r.price!==price||r.amount!==amount||!/^https:\/\/t\.me\//.test(r.url))throw Error();
+     const open=el('a','Оплатить '+price+' ⭐ в Telegram ↗','creator-link');open.href=r.url;open.rel='noreferrer noopener';
+     open.style.cssText='display:block;text-align:center;padding:15px;background:#603ed4;color:white;border-radius:16px';
+     detail.replaceChildren(title,el('p','Заказ '+r.order+' · @'+me.username+' · счёт действует 30 минут. Подтвердите оплату один раз в Telegram и вернитесь сюда.'),open,button('Обновить баланс',refresh),button('История операций',()=>winterWallet('history')));
+     let attempts=0;const poll=setInterval(()=>{if(!current()||!detail.contains(open)||++attempts>12){clearInterval(poll);return}if(!document.hidden)refresh()},5000)
+    }catch{detail.replaceChildren(el('p','Счёт не получен. Проверьте соединение и выберите пакет повторно.'))}
+    finally{busy=false;setEnabled()}
+   });
+   create.disabled=true;consent.onchange=()=>create.disabled=!consent.checked;
+   detail.append(title,el('p','Разовая покупка для @'+me.username+'. Только для коллекционных подарков. Нельзя перевести, вывести или обменять на снежки Crash. После возврата начисление отменяется, потраченная часть вычитается из следующего пополнения.'),label,create);
+   detail.scrollIntoView({block:'nearest'})
+ }
+ for(const [price,amount] of packs){
+   const item=button(amount+' ❄ за '+price+' ⭐',()=>prepare(price,amount));choices.push(item);list.append(item)
+ }
+ setEnabled();status.setAttribute('role','status');
+ box.append(el('h2','⭐ Telegram Stars'),balance,el('p','Для коллекционных подарков. Пополнение после подтверждения Telegram.'),status,list,detail,button('Проверить подключение',checkStars),button('Помощь с оплатой',()=>helpCenter(false)));
+ p.append(box);refresh();checkStars();
+ const onFocus=()=>{if(current())refresh()};
+ window.addEventListener('focus',onFocus);document.addEventListener('visibilitychange',onFocus);
+ const observer=new MutationObserver(()=>{if(!current()){observer.disconnect();window.removeEventListener('focus',onFocus);document.removeEventListener('visibilitychange',onFocus)}});
+ observer.observe(screen(),{childList:true});
+}
+function donateStore(game=false){
+ peer=null;chat=-1;tab=3;reset('Telepuz Store');nav();$('top').hidden=true;
+ const p=el('div','','glass pad donate-store');
+ p.append(button('‹ Назад',run(async()=>{tab=game===true?5:3;await render()})),el('h2','💎 Telepuz Store'));
+ if(game===true)p.append(el('p','Пополнение игровых снежков'));
+ snowShop(p);screen().append(p);
+ if(game!==true)starShop(p);
+ p.append(button('🎁 Коллекционные подарки',()=>winterWallet('shop')),el('p','Добровольные пожертвования через Tribute не пополняют баланс.','muted'),button('💜 Поддержать проект',()=>{location.href='https://t.me/tribute/app?startapp=dWlJ'}))
+}
 let inboxRetry=null,lastInbox=null;
 window.addEventListener('online',()=>inboxRetry?.());
 async function inboxRows(uid){
