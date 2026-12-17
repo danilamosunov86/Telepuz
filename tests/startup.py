@@ -437,8 +437,9 @@ with sync_playwright() as pw:
     page.set_default_timeout(4500)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
+    role='owner'
     def preview(r):
-        path = r.request.url
+        path = r.request.url.split('?')[0]
         if path.startswith(url+'beta/'):
             f = Path('beta')/(path.split('/')[-1] or 'index.html')
             return r.fulfill(path=f)
@@ -448,14 +449,34 @@ with sync_playwright() as pw:
             headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'}
             if r.request.method=='OPTIONS' or r.request.post_data_json['cmd']=='lock':
                 return r.fulfill(headers=headers,json={})
-            return r.fulfill(headers=headers,json=dict(id='demo',boss=True,rights=[],vip=True,stars=3000,snow=200,day='2026-12-17',holiday=True,people=[dict(id='demo',nick='tester',name='Test',active=True,theme='night',badge='✦',frame='none')],rooms=[dict(id=1,title='Общая беседа',owner='demo',kind='group')],room=1,catalog=[dict(id=1,title='Сова',emoji='🦉',price=50,cap=500,issued=0)],tasks=[0,0],devices=[]))
+            return r.fulfill(headers=headers,json=dict(id='demo',boss=role=='owner',rights=['moderate'] if role=='mod' else [],vip=True,stars=3000,snow=200,day='2026-12-17',holiday=True,people=[dict(id='demo',nick='tester',name='Test',creator=role=='owner',wallet=dict(stars=3000,snow=200) if role=='owner' else None,active=True,theme='night',badge='✦',frame='none'),dict(id='second',name='Guest',nick='guest',active=True,rights=[],warnings=0)],rooms=[dict(id=1,title='Общая беседа',owner='demo',kind='group')],room=1,catalog=[dict(id=1,title='Сова',emoji='🦉',price=50,cap=500,issued=0)],tasks=[0,0],devices=[]))
         r.abort()
     page.route('**/*',preview)
     page.goto(url+'beta/')
-    for section in ['Обзор','Чаты','Игры','Магазин','Зима','Premium','Защита','Команда']:
+    for section in ['Обзор','Чаты','Игры','Магазин','Зима','Premium','Защита','Админ-панель']:
         page.locator('nav').get_by_role('button',name=section,exact=True).click()
         assert not errors, errors
         assert page.locator('main section').count() > 0, (section,page.locator('#toast').inner_text())
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'), section
-    print('Beta mobile navigation passed')
+    def button(name):
+        return page.locator('main').get_by_role('button',name=name,exact=True)
+    button('Начислить').wait_for()
+    page.get_by_placeholder('Поиск по имени или нику').fill('guest')
+    button('Сохранить права').wait_for()
+    for name in ['Жалобы','Промокоды','Журнал','Участники']:
+        button(name).click()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'), name
+        assert not page.locator('#toast').inner_text(), name
+    for role in ['mod','tester']:
+        page.reload()
+        page.locator('nav').get_by_role('button',name='Админ-панель' if role=='mod' else 'Обращения',exact=True).click()
+        assert not button('Начислить').count() and not button('Сохранить права').count()
+        assert not button('Журнал').count() and not button('Промокоды').count()
+        if role=='mod':
+            button('Мут на час').wait_for()
+        else:
+            button('Отправить жалобу').wait_for()
+            assert not page.get_by_text('Админ-панель',exact=True).count()
+    assert not errors, errors
+    print('Beta mobile navigation passed for creator, moderator and tester')
     browser.close()

@@ -19,7 +19,7 @@ const pages={home:['Обзор','Новости и уведомления',home]
 function logo(){const img=node('img');img.src='../IMG_0755.png';img.alt='';return node('div','brand',img,'Telepuz',tag('BETA · 0.18.0'))}
 function leave(){generation++;clean();clean=()=>{};document.querySelector('#pop')?.remove();app.replaceChildren()}
 function entrance(message=''){
- leave();state=null;document.body.className='';const mail=input('Электронная почта','email'),pw=input('Пароль','password');mail.autocomplete='email';pw.autocomplete='current-password';
+ leave();state=null;pane=selected=query='';filter='all';tab='home';document.body.className='';const mail=input('Электронная почта','email'),pw=input('Пароль','password');mail.autocomplete='email';pw.autocomplete='current-password';
  const back=node('a','','Основной Telepuz ↗');back.href='../';
  const login=primary('Войти в Beta',async()=>{
  if(!pw.value||!mail.checkValidity()||!mail.value.trim())return say('Укажите почту и пароль Telepuz');
@@ -46,7 +46,7 @@ async function rpc(cmd,args={}){
 async function refresh(render=true){
  const gen=generation;try{
  const next=await rpc('state',{room});if(gen!==generation)return;
- const old=state;state=next;room=state.room;
+ const old=state;state=next;room=state.room;if(old&&String(old.rights)!==String(next.rights))render=true;
  if(render)draw();
  else if(old&&state.notes?.[0]?.id!==old.notes?.[0]?.id&&state.notes?.[0]){say(state.notes[0].body);if(tab==='home')draw()}
  }catch(e){if(!app.childElementCount||!state&&!app.querySelector('.login'))entrance('Проверьте подключение и повторите вход.');say(e.message)}
@@ -61,9 +61,11 @@ const who=id=>state.people.find(x=>x.id===id)||{name:'Бывший участн�
 const members=(self=true)=>state.people.filter(x=>x.active&&(self||x.id!==state.id)).sort((x,y)=>Number(y.id===state.id)-Number(x.id===state.id)).map(x=>[x.id,'@'+x.nick+(x.id===state.id?' · вы':'')]);
 function face(id){const x=who(id);return row(node('span','avatar '+(x.frame||'')+(x.motion?' moving':''),(x.name||'?').slice(0,1)),div(b(x.name+' '+(x.badge||'')),sm('@'+x.nick)))}
 function draw(){
- leave();const my=who(state.id);document.body.className=state.vip?my.theme:'night';
+ leave();const my=who(state.id);
+ pages.admin[0]=staff()?'Админ-панель':'Обращения';
+ pages.admin[1]=staff()?'Управление Beta':'Подать жалобу';document.body.className=state.vip?my.theme:'night';
  const nav=node('nav');for(const [key,[name]] of Object.entries(pages)){const z=btn(name,()=>move(key),key===tab?'on':'');z.prepend(icon(key));nav.append(z);if(key===tab)requestAnimationFrame(()=>nav.scrollLeft=Math.max(0,z.offsetLeft-nav.clientWidth/2))}
- let main=node('main');app.append(node('header','',logo(),row(mini(state.snow+' ❄',()=>move('shop')),mini(state.stars+' ☆',()=>move('premium')))),nav,main);
+ let main=node('main');app.append(node('header','',logo(),row(staff()&&btn('Админ-панель',()=>move('admin'),'adminLink'),mini(state.snow+' ❄',()=>move('shop')),mini(state.stars+' ☆',()=>move('premium')))),nav,main);
  main.append(pages[tab][2](),sm('Beta 0.18.0 · Отдельные данные и тестовая валюта. Реальных списаний нет.'));
 }
 function home(){
@@ -145,33 +147,114 @@ async function race(){
  if(index<12)frame=requestAnimationFrame(drawFrame);else{stop();rpc('finish',{id:r.id,text:answer}).then(async v=>{if(g===generation){await refresh();say('Финиш · '+v.score+' очков')}}).catch(e=>{if(g===generation)move('race');say(e.message)})}
  }frame=requestAnimationFrame(drawFrame)
 }
+let pane='',selected='',query='',filter='all';
+const staff=()=>state.boss||state.rights.some(x=>['moderate','audit','codes'].includes(x));
+const rightsLabels={moderate:'Модерация',audit:'Журнал и статистика',codes:'Промокоды'};
 function admin(){
- const can=x=>state.boss||state.rights.includes(x),out=div(title('Команда'),sm('Все действия распространяются только на Beta.'),mini('Обновить',()=>refresh()));
- const others=members(false);
- if(state.boss){
- const nick=input('@ник Telepuz');
- const box=card(h('Доступ к Beta'),nick,primary('Добавить тестировщика',()=>act('access',{kind:'add',text:nick.value})));
- for(const user of state.people.filter(x=>x.id!==state.id)){
- const switches=[['moderate','Модерация'],['audit','Журнал и статистика'],['codes','Промокоды']].map(([key,l])=>[key,checkbox(l,arr(user.rights).includes(key))]);
- box.append(item(face(user.id),user.active?div(...switches.map(a=>a[1]),btn('Сохранить права',()=>act('rights',{target:user.id,rights:switches.filter(a=>a[1].firstChild.checked).map(a=>a[0])})),btn('Отозвать доступ',()=>confirm('Закрыть Beta для @'+user.nick+'?')&&act('access',{text:user.nick,kind:'remove'}),'danger')):btn('Вернуть доступ',()=>act('access',{text:user.nick,kind:'add'}))))
- }out.append(box)
+ const can=x=>state.boss||state.rights.includes(x),queue=arr(state.reports);
+ const active=state.people.filter(x=>x.active),muted=x=>new Date(x.muteUntil)>new Date();
+ const out=div(),others=members(false);
+ function complaint(){
+  if(!others.length)return card(h('Подать жалобу'),sm('В Beta пока нет других участников.'));
+  const target=choose('Участник',others),reason=input('Опишите ситуацию');reason.maxLength=300;
+  return card(h('Подать жалобу'),target,reason,primary('Отправить жалобу',()=>reason.value.trim().length<3?say('Добавьте описание'):act('report',{target:target.value,text:reason.value},'Жалоба отправлена')))
  }
- if(others.length){
- const target=choose('Участник',others),reason=input('Причина или описание'),tools=card(h('Обращение'),target,reason,btn('Подать жалобу',()=>act('report',{target:target.value,text:reason.value})));
- if(can('moderate'))for(const [caption,cmd,kind] of [['Предупреждение','warn',''],['Мут на час','mute','on'],['Снять мут','mute','off']])tools.append(btn(caption,()=>confirm(caption+' · '+nickname(target.value)+'?')&&act(cmd,{target:target.value,text:reason.value,kind})));
- out.append(tools)
- }else out.append(card(sm('Здесь можно будет подать жалобу, когда появятся другие участники.')));
- if(can('moderate')){
- const q=card(h('Жалобы · '+arr(state.reports).length));for(const r of arr(state.reports))q.append(item(nickname(r.actor)+' → '+nickname(r.target),p(r.reason),mini('Закрыть',()=>act('resolve',{report:r.id}))));out.append(q)
+ if(!staff())return div(title('Обращения'),complaint());
+ const tabs={},bar=node('div','paneltabs'),open=key=>{pane=key;move('admin')};
+ function jump(id){selected=id;filter='all';query='';open('Участники')}
+ if(state.boss||can('moderate'))tabs['Участники']=directory;
+ if(can('moderate'))tabs['Жалобы']=reports;
+ if(can('codes'))tabs['Промокоды']=codes;
+ if(can('audit'))tabs['Журнал']=audit;
+ if(!Object.hasOwn(tabs,pane))pane=Object.keys(tabs)[0];
+ const head=node('section','control',between(tag(state.boss?'СОЗДАТЕЛЬ':'КОМАНДА'),mini('Обновить',()=>refresh())),title('Админ-панель'),sm('Только Telepuz Beta · 0.18.0'));
+ const metrics=row();
+ function metric(n,label,key){const x=btn(node('strong','num',n),()=>open(key),'stat');x.append(sm(label));metrics.append(x)}
+ if(tabs['Участники'])metric(active.length,'С доступом','Участники');
+ if(can('moderate'))metric(queue.length,'Жалобы','Жалобы');
+ if(can('audit'))metric(arr(state.stats).reduce((n,x)=>n+Number(x.total),0),'Действия','Журнал');
+ if(metrics.children.length)head.append(metrics);
+ for(const key of Object.keys(tabs)){const button=btn(key,()=>open(key),key===pane?'pri':'');button.setAttribute('aria-pressed',String(key===pane));bar.append(button)}
+ out.append(head,bar,tabs[pane]());
+ if(others.length)out.append(node('details','',node('summary','','Обратиться к команде'),complaint()));
+ return out;
+ function directory(){
+  const view=div();
+  if(state.boss){
+   const nick=input('@ник Telepuz');
+   view.append(card(h('Доступ к Beta'),row(nick,primary('Добавить тестировщика',()=>{
+    const text=nick.value.trim();if(!text.replace(/^@/,''))return say('Укажите ник');
+    if(confirm('Открыть доступ к Beta для '+text+'?')){filter='all';query='';return act('access',{kind:'add',text},'Доступ открыт')}
+   }))))
+  }
+  const search=input('Поиск по имени или нику','search'),modes=[['all','Все участники'],['muted','Сейчас в муте'],['warn','С предупреждениями']];
+  if(state.boss)modes.push(['team','Администрация'],['off','Без доступа']);
+  const mode=choose('Фильтр участников',modes);search.value=query;mode.value=filter;if(!mode.value)mode.value='all';
+  const list=node('div','roster'),body=div(),count=sm('');
+  function render(){
+   query=search.value;filter=mode.value;
+   const term=query.trim().replace(/^@/,'').toLowerCase();
+   const matches=state.people.filter(x=>(x.nick+' '+x.name).toLowerCase().includes(term)&&({all:true,team:x.creator||arr(x.rights).length,muted:muted(x),warn:x.warnings>0,off:!x.active})[filter]);
+   count.textContent='Найдено · '+matches.length;
+   list.replaceChildren();body.replaceChildren();
+   if(!matches.length){body.append(sm('Участники не найдены'));return}
+   const x=matches.find(x=>x.id===selected)||(!state.boss&&matches.find(x=>x.id!==state.id&&!x.creator))||matches[0];selected=x.id;
+   for(const person of matches){
+    const button=btn('@'+person.nick,()=>{selected=person.id;render()},person===x?'pri':'');
+    if(!person.active)button.append(' · отключён');list.append(button)
+   }
+   const role=x.creator?'Создатель':!x.active?'Без доступа':arr(x.rights).length?'Команда':'Участник';
+   body.append(between(face(x.id),tag(role)),sm('Предупреждения · '+(x.warnings||0)+(muted(x)?'   /   Мут до '+date(x.muteUntil):'')));
+   if(!x.active){if(state.boss)body.append(btn('Вернуть доступ',()=>confirm('Вернуть доступ @'+x.nick+'?')&&act('access',{kind:'add',text:x.nick})));return}
+   if(can('moderate')&&!x.creator&&x.id!==state.id){
+    const reason=input('Причина действия');reason.maxLength=200;
+    const action=(caption,cmd,kind)=>btn(caption,()=>{
+     if(reason.value.trim().length<2)return say('Укажите причину');
+     if(confirm(caption+' · @'+x.nick+'?'))return act(cmd,{target:x.id,text:reason.value,kind})
+    });
+    body.append(h('Модерация'),reason,row(action('Предупреждение','warn',''),muted(x)?action('Снять мут','mute','off'):action('Мут на час','mute','on')))
+   }
+   if(state.boss&&!x.creator&&x.id!==state.id){
+    const toggles=Object.entries(rightsLabels).map(([k,v])=>[k,checkbox(v,arr(x.rights).includes(k))]);
+    body.append(h('Полномочия'),...toggles.map(x=>x[1]),btn('Сохранить права',()=>confirm('Изменить права @'+x.nick+' в Beta?')&&act('rights',{target:x.id,rights:toggles.filter(a=>a[1].firstChild.checked).map(a=>a[0])})))
+   }
+   if(state.boss&&x.wallet){
+    const currency=choose('Валюта',[['snow','Снежинки ❄'],['stars','Звёзды ☆']]),amt=input('Сумма от 1 до 10 000','number'),why=input('Основание начисления');why.maxLength=150;
+    body.append(h('Тестовый баланс'),row(tag(x.wallet.snow+' ❄'),tag(x.wallet.stars+' ☆')),currency,amt,why,primary('Начислить',()=>{
+     const amount=Number(amt.value);
+     if(!Number.isInteger(amount)||amount<1||amount>10000||why.value.trim().length<2)return say('Укажите целую сумму от 1 до 10 000 и основание');
+     if(confirm('Начислить @'+x.nick+' '+amount+(currency.value==='snow'?' ❄':' ☆')+' только в Beta?'))return act('credit',{target:x.id,amount,kind:currency.value,text:why.value},'Начислено в Beta')
+    }))
+   }
+   if(state.boss&&!x.creator&&x.id!==state.id)body.append(btn('Отозвать доступ',()=>confirm('Закрыть Beta для @'+x.nick+' и снять права?')&&act('access',{text:x.nick,kind:'remove'}),'danger'))
+  }
+  search.oninput=mode.onchange=render;render();
+  view.append(card(h('Участники'),search,mode,count,list,body));return view
  }
- if(can('codes')){
- const code=input('Код'),amount=input('Сумма ❄','number'),days=input('Дней','number');out.append(card(h('Новый промокод'),code,row(amount,days),btn('Создать',()=>act('code',{text:code.value,amount:amount.value,days:days.value}))))
+ function reports(){
+  const box=card(h('Открытые жалобы'));
+  if(!queue.length)box.append(sm('Открытых жалоб нет'));
+  for(const r of queue)box.append(item(b(nickname(r.actor)+' → '+nickname(r.target)),sm(date(r.ts)),p(r.reason),row(state.people.some(x=>x.id===r.target)&&mini('К участнику',()=>jump(r.target)),mini('Закрыть жалобу',()=>confirm('Закрыть жалобу №'+r.id+'?')&&act('resolve',{report:r.id})))));
+  return box
  }
- if(can('audit')){
- const log=card(h('Активность команды'));for(const r of arr(state.stats))log.append(between(nickname(r.actor),b(r.total+' действий')));
- log.append(h('Журнал'));for(const e of arr(state.log))log.append(item(b((({access:'Доступ',code:'Код',rights:'Права',mute:'Мут',warn:'Предупреждение',resolve:'Жалоба'})[e.action])+' · '+nickname(e.actor)),(e.target?nickname(e.target)+' ':'')+e.detail,sm(date(e.ts))));out.append(log)
+ function codes(){
+  const code=input('Код'),amount=input('Сумма ❄','number'),days=input('Дней','number');
+  return card(h('Новый промокод'),sm('4–24 символа · латиница, цифры, дефис или подчёркивание'),code,sm('Снежинки · от 1 до 1000'),amount,sm('Срок действия · от 1 до 30 дней'),days,primary('Создать',()=>act('code',{text:code.value.trim(),amount:amount.value,days:days.value},'Промокод создан')))
  }
- return out
+ function audit(){
+  const log=card(h('Активность команды'));
+  for(const r of arr(state.stats))log.append(between(nickname(r.actor),b(r.total+' действий')));
+  const labels={access:'Доступ',code:'Промокод',rights:'Права',mute:'Мут',warn:'Предупреждение',resolve:'Жалоба',credit:'Начисление'};
+  const type=choose('Тип действия',[['','Все действия'],...Object.entries(labels)]),entries=div();
+  type.onchange=()=>{
+   entries.replaceChildren();
+   for(const e of arr(state.log).filter(e=>!type.value||e.action===type.value)){
+    const detail=e.detail.trim().replace(/^(add|remove|on|off)\b/,k=>({add:'Открыт',remove:'Отозван',on:'На час',off:'Снят'})[k]);
+    entries.append(item(b((labels[e.action]||e.action)+' · '+nickname(e.actor)),(e.target?nickname(e.target)+' ':'')+detail,sm(date(e.ts))))
+   }
+   if(!entries.children.length)entries.append(sm('Записей пока нет'))
+  };type.onchange();log.append(h('Журнал'),sm('Последние 40 действий'),type,entries);return log
+ }
 }
 function chats(){
  const r=state.rooms.find(v=>v.id===room),rooms=choose('Чат',state.rooms.map(x=>[x.id,(x.kind==='channel'?'◉ ':'# ')+x.title]));rooms.value=room;rooms.onchange=()=>{room=+rooms.value;refresh()};
