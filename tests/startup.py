@@ -396,6 +396,18 @@ with sync_playwright() as pw:
     assert w.get_by_role('link',name='Оплатить 100 ⭐ в Telegram ↗').get_attribute('href')=='https://t.me/$test'
     assert w.evaluate("operations.join(',')")== 'daily,redeem,send,buy,display'
     print('Stars checkout and consent passed')
+    w.evaluate("""()=>{me={...me,id:'db28fab9-cb0c-4407-861a-0c1e0b348e59',admin:true};
+      const totals=Object.fromEntries(['day','week','month','all'].map(k=>[k,{gross:100,refunds:50}]));
+      api.functions={invoke:async(n,p)=>{const a=p.body; operations.push(a.action);return {data:a.action==='report'?{balance:120,totals,spent:0,payments:[],gifts:[],items:[{sku:'gift:5',title:'Gift',price:15}]}:a.action==='lookup'?{label:'QA'}:{state:'sent'}}}};
+      return treasury()
+    }""")
+    w.get_by_text('Баланс бота · 120 ⭐',exact=True).wait_for()
+    w.get_by_placeholder('Telegram ID').fill('12345')
+    w.get_by_role('button',name='Проверить получателя').click()
+    w.get_by_role('button',name='Выдать за 15 ⭐').click()
+    w.get_by_text('Отправлено',exact=True).wait_for()
+    assert w.evaluate("operations.filter(x=>x==='send').length")==2
+    print('Treasury preview and confirmation passed')
     w.close()
     print('Wallet mobile flow, rewards, codes, transfers, gifts, profile and history passed')
 

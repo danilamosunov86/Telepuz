@@ -75,6 +75,7 @@ async function handleMessage(m:any){
   if(!Number.isSafeInteger(id)||id<=0||m.from.is_bot||m.chat?.type!=="private"||m.chat.id!==id||
     !Number.isInteger(m.date)||Math.abs(Date.now()/1000-m.date)>90||m.forward_origin||m.via_bot)return;
   const send=(text:string,reply_markup:object={remove_keyboard:true})=>tg("sendMessage",{chat_id:id,text,reply_markup,protect_content:true,parse_mode:"HTML"});
+  if(/^\/id(@\w+)?( |$)/i.test(m.text||"")){await send("Ваш Telegram ID для получения подарка в Telepuz — <code>"+id+"</code>. Передавайте только ID. Код входа никому не сообщайте.");return}
   if(/^\/(paysupport|support|terms)(@\w+)?( |$)/i.test(m.text||"")){await send((m.text.startsWith("/terms")?terms+"\n\n":"")+support);return}
   if(/^\/start(?:@\w+)?(?: |$)/.test(m.text||"")){
     await send("Вход в Telepuz. Нажмите кнопку ниже, чтобы передать свой номер боту и получить одноразовый код. Вводите код только в Telepuz. Если вы не запрашивали вход, ничего не нажимайте.",
