@@ -429,3 +429,33 @@ with sync_playwright() as pw:
     print('Offline shell and SDK loaded without caching user data')
     browser.close()
     print('Stalled script timeout passed')
+
+
+    # Isolated Beta UI, no network or production sessions.
+    browser = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+    page = browser.new_page(viewport={'width':360,'height':760})
+    page.set_default_timeout(4500)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    def preview(r):
+        path = r.request.url
+        if path.startswith(url+'beta/'):
+            f = Path('beta')/(path.split('/')[-1] or 'index.html')
+            return r.fulfill(path=f)
+        if path.endswith('supabase-2.49.4.js'):
+            return r.fulfill(content_type='application/javascript',body='window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{access_token:"mock"}}})}})}')
+        if path.endswith('/telepuz-beta18'):
+            headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'}
+            if r.request.method=='OPTIONS' or r.request.post_data_json['cmd']=='lock':
+                return r.fulfill(headers=headers,json={})
+            return r.fulfill(headers=headers,json=dict(id='demo',boss=True,rights=[],vip=True,stars=3000,snow=200,day='2026-12-17',holiday=True,people=[dict(id='demo',nick='tester',name='Test',active=True,theme='night',badge='✦',frame='none')],rooms=[dict(id=1,title='Общая беседа',owner='demo',kind='group')],room=1,catalog=[dict(id=1,title='Сова',emoji='🦉',price=50,cap=500,issued=0)],tasks=[0,0],devices=[]))
+        r.abort()
+    page.route('**/*',preview)
+    page.goto(url+'beta/')
+    for section in ['Обзор','Чаты','Игры','Магазин','Зима','Premium','Защита','Команда']:
+        page.locator('nav').get_by_role('button',name=section,exact=True).click()
+        assert not errors, errors
+        assert page.locator('main section').count() > 0, (section,page.locator('#toast').inner_text())
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'), section
+    print('Beta mobile navigation passed')
+    browser.close()
