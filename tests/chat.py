@@ -146,5 +146,13 @@ with sync_playwright() as pw:
  page.wait_for_function('window.calls.length===3')
  assert page.evaluate('window.calls.slice(1)')==['telegram-publish','max-publish']
  print('MAX manual share, disabled bot, independent Telegram and dual dispatch passed')
+ page.evaluate("""async()=>{tab=4;peer=null;chat=-1;await render()}""")
+ group=page.locator('.tp-community')
+ assert group.is_visible()
+ assert group.locator('a.tp-join').get_attribute('href')=='https://tgai.link/TelepuzOfficial'
+ assert group.get_by_text('@TelepuzOfficial',exact=True).get_attribute('href')=='https://t.me/TelepuzOfficial'
+ assert page.locator('.official-channel').get_by_text('Перейти в канал',exact=True).is_visible()
+ assert group.bounding_box()['width']<=375
+ print('Telepuz group invite and separate channel passed')
  print('OK')
  b.close()
