@@ -13,10 +13,10 @@ const primary=(t,fn)=>btn(t,fn,'pri'),mini=(t,fn)=>btn(t,fn,'mini');
 function input(t,type='text'){const e=node('input');e.type=type;e.placeholder=t;e.setAttribute('aria-label',t);return e}
 function choose(label,list){const e=node('select');e.setAttribute('aria-label',label);for(const [v,t] of list)e.add(new Option(t,v));return e}
 function checkbox(t,checked){const e=input(t,'checkbox');e.checked=!!checked;return node('label','',e,t)}
-const icons={home:'M3 10L12 3l9 7v11h-7v-7h-4v7H3z',premium:'M3 6l5 5 4-7 4 7 5-5-2 12H5zM6 21h12',race:'M3 18l6-12 4 7 3-5 5 10zM3 21h18',shop:'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C-1 8 8-3 12 9C25 8 16-3 12 9',chat:'M20 15a9 9 0 1 0-15 3l-2 4 6-2a9 9 0 0 0 11-5M8 11h8M8 14h5',admin:'M12 2l9 4v5q-1 7-9 11Q4 18 3 11V6zM8 11l3 3 5-6',safe:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',event:'M12 2v20M3 7l18 10M3 17L21 7M9 4l3 3 3-3M9 20l3-3 3 3'};
+const icons={profile:'M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M4 21a8 7 0 0 1 16 0z',home:'M3 10L12 3l9 7v11h-7v-7h-4v7H3z',premium:'M3 6l5 5 4-7 4 7 5-5-2 12H5zM6 21h12',race:'M3 18l6-12 4 7 3-5 5 10zM3 21h18',shop:'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C-1 8 8-3 12 9C25 8 16-3 12 9',chat:'M20 15a9 9 0 1 0-15 3l-2 4 6-2a9 9 0 0 0 11-5M8 11h8M8 14h5',admin:'M12 2l9 4v5q-1 7-9 11Q4 18 3 11V6zM8 11l3 3 5-6',safe:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',event:'M12 2v20M3 7l18 10M3 17L21 7M9 4l3 3 3-3M9 20l3-3 3 3'};
 function icon(key){const v=document.createElementNS('http://www.w3.org/2000/svg','svg');v.setAttribute('width',23);v.setAttribute('height',23);v.setAttribute('viewBox','0 0 24 24');v.innerHTML='<path d="'+icons[key]+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';return v}
-const pages={home:['Обзор','Новости и уведомления',home],chat:['Чаты','Беседы и каналы',chats],race:['Игры','Снежная гонка и турнир',games],shop:['Магазин','Коллекция и обмен',shop],event:['Зима','Календарь и задания',winter],premium:['Premium','Темы, значки и подарки',premium],safe:['Защита','Устройства и вход',security],admin:['Команда','Жалобы и управление',admin]};
-function logo(){const img=node('img');img.src='../IMG_0755.png';img.alt='';return node('div','brand',img,'Telepuz',tag('BETA · 0.18.0'))}
+const pages={home:['Обзор','Новости и уведомления',home],profile:['Профиль','Витрина и оформление',profiles19],chat:['Чаты','Беседы и каналы',chats],race:['Игры','Снежная гонка и турнир',games],shop:['Магазин','Аукционы и обмен',shop],event:['Зима','Календарь и задания',winter],premium:['Premium','Цвета, эмодзи и подарки',premium],safe:['Защита','Устройства и вход',security],admin:['Команда','Жалобы и управление',admin]};
+function logo(){const img=node('img');img.src='../IMG_0755.png';img.alt='';return node('div','brand',img,'Telepuz',tag('BETA · 0.19.0'))}
 function leave(){generation++;document.querySelector('#popPhoto')?.close();clean();clean=()=>{};document.querySelector('#pop')?.remove();app.replaceChildren()}
 function entrance(message=''){
  leave();photos.clear();state=null;pane=selected=query='';filter='all';tab='home';document.body.className='';const mail=input('Электронная почта','email'),pw=input('Пароль','password');mail.autocomplete='email';pw.autocomplete='current-password';
@@ -98,7 +98,7 @@ async function loadPhotos(){
   }catch{return}finally{batch.forEach(k=>fetching.delete(k))}
  }
 }
-function face(id){const x=who(id);return row(portrait(id),div(b(x.name+' '+(x.badge||'')),sm('@'+x.nick)))}
+function face(id){return identity19(who(id))}
 function editPhoto(){
  const dialog=node('dialog','photoDialog'),file=input('Фотография','file'),zoom=input('Масштаб','range'),canvas=node('canvas');
  dialog.id='popPhoto';dialog.setAttribute('aria-label','Фото профиля');
@@ -160,14 +160,25 @@ function draw(){
  pages.admin[1]=staff()?'Управление Beta':'Подать жалобу';document.body.className=state.vip?my.theme:'night';
  const nav=node('nav');for(const [key,[name]] of Object.entries(pages)){const z=btn(name,()=>move(key),key===tab?'on':'');z.prepend(icon(key));nav.append(z);if(key===tab)requestAnimationFrame(()=>nav.scrollLeft=Math.max(0,z.offsetLeft-nav.clientWidth/2))}
  let main=node('main');app.append(node('header','',logo(),row(staff()&&btn('Админ-панель',()=>move('admin'),'adminLink'),mini(state.snow+' ❄',()=>move('shop')),mini(state.stars+' ☆',()=>move('premium')))),nav,main);
- main.append(pages[tab][2](),sm('Beta 0.18.0 · Отдельные данные и тестовая валюта. Реальных списаний нет.'));
+ const content=pages[tab][2]();
+ if(tab==='race')content.children[0].after(challenges19());
+ if(tab==='shop')content.children[0].after(market19());
+ if(tab==='safe')content.children[0].after(privacy19());
+ if(tab==='event'&&state.holiday)content.children[0].after(festival19());
+ if(tab==='home'){
+  const anim=checkbox('Живые обои',localStorage.getItem(pref19('live'))!=='off');
+  anim.onchange=()=>{localStorage.setItem(pref19('live'),anim.firstChild.checked?'on':'off');document.body.classList.toggle('live19',anim.firstChild.checked)};
+  content.append(anim)
+ }
+ document.body.classList.toggle('live19',localStorage.getItem(pref19('live'))!=='off');
+ main.append(content,sm('Beta 0.19.0 · Отдельные данные и тестовая валюта. Реальных списаний нет.'));
 }
 function home(){
  const list=node('div','grid');
  for(const [key,[name,desc]] of Object.entries(pages).slice(1)){const link=btn(icon(key),()=>move(key),'cardbtn');link.append(node('span','',name,sm(desc)),b('›'));list.append(link)}
  const notes=card(between(h('События'),mini('Обновить',()=>refresh())));
  for(const n of arr(state.notes).slice(0,6))notes.append(item(n.body,sm(date(n.ts))));
- return div(node('section','hero',tag('СЕЗОН 01   /   BETA'),title('Снежная гонка'),p('Лови звёзды на спуске. Набери 90 очков за заезд и получи награду недели.'),primary('На старт →',()=>move('race'))),between(btn(face(state.id),editPhoto,'photoButton'),mini('Изменить фото',editPhoto),tag(state.boss?'СОЗДАТЕЛЬ':state.vip?'PREMIUM':'ТЕСТЕР')),list,notes)
+ return div(node('section','hero',tag('ЗИМНИЙ СЕЗОН   /   0.19'),title('Новая эра'),p('Соберите зимнюю коллекцию и откройте награды за опыт.'),primary('Зимний пропуск →',()=>move('event'))),between(btn(face(state.id),editPhoto,'photoButton'),mini('Изменить фото',editPhoto),tag(state.boss?'СОЗДАТЕЛЬ':state.vip?'PREMIUM':'ТЕСТЕР')),list,notes)
 }
 function premium(){
  const my=who(state.id),to=choose('Для кого',members()),themes=choose('Тема',[['night','Полярная ночь'],['ice','Северное сияние'],['berry','Ягодный закат']]),badge=choose('Значок',['✦','👑','💎','🌙'].map(v=>[v,v])),motion=checkbox('Анимация аватара',my.motion);
@@ -261,7 +272,7 @@ function admin(){
  if(can('codes'))tabs['Промокоды']=codes;
  if(can('audit'))tabs['Журнал']=audit;
  if(!Object.hasOwn(tabs,pane))pane=Object.keys(tabs)[0];
- const head=node('section','control',between(tag(state.boss?'СОЗДАТЕЛЬ':'КОМАНДА'),mini('Обновить',()=>refresh())),title('Админ-панель'),sm('Только Telepuz Beta · 0.18.0'));
+ const head=node('section','control',between(tag(state.boss?'СОЗДАТЕЛЬ':'КОМАНДА'),mini('Обновить',()=>refresh())),title('Админ-панель'),sm('Только Telepuz Beta · 0.19.0'));
  const metrics=row();
  function metric(n,label,key){const x=btn(node('strong','num',n),()=>open(key),'stat');x.append(sm(label));metrics.append(x)}
  if(tabs['Участники'])metric(active.length,'С доступом','Участники');
@@ -269,6 +280,8 @@ function admin(){
  if(can('audit'))metric(arr(state.stats).reduce((n,x)=>n+Number(x.total),0),'Действия','Журнал');
  if(metrics.children.length)head.append(metrics);
  for(const key of Object.keys(tabs)){const button=btn(key,()=>open(key),key===pane?'pri':'');button.setAttribute('aria-pressed',String(key===pane));bar.append(button)}
+ const team=state.rooms.find(x=>x.kind==='staff');
+ if(team)head.append(btn('Открыть штаб команды',async()=>{room=team.id;tab='chat';await refresh()}));
  out.append(head,bar,tabs[pane]());
  if(others.length)out.append(node('details','',node('summary','','Обратиться к команде'),complaint()));
  return out;
@@ -308,7 +321,7 @@ function admin(){
     });
     body.append(h('Модерация'),reason,row(action('Предупреждение','warn',''),muted(x)?action('Снять мут','mute','off'):action('Мут на час','mute','on')))
    }
-   if(state.boss&&!x.creator&&x.id!==state.id){
+   if(state.boss&&!x.creator&&x.id!==state.id){body.append(position19(x));
     const toggles=Object.entries(rightsLabels).map(([k,v])=>[k,checkbox(v,arr(x.rights).includes(k))]);
     body.append(h('Полномочия'),...toggles.map(x=>x[1]),btn('Сохранить права',()=>confirm('Изменить права @'+x.nick+' в Beta?')&&act('rights',{target:x.id,rights:toggles.filter(a=>a[1].firstChild.checked).map(a=>a[0])})))
    }
@@ -338,7 +351,7 @@ function admin(){
  function audit(){
   const log=card(h('Активность команды'));
   for(const r of arr(state.stats))log.append(between(nickname(r.actor),b(r.total+' действий')));
-  const labels={access:'Доступ',code:'Промокод',rights:'Права',mute:'Мут',warn:'Предупреждение',resolve:'Жалоба',credit:'Начисление'};
+  const labels={job19:'Должности',access:'Доступ',code:'Промокод',rights:'Права',mute:'Мут',warn:'Предупреждение',resolve:'Жалоба',credit:'Начисление'};
   const type=choose('Тип действия',[['','Все действия'],...Object.entries(labels)]),entries=div();
   type.onchange=()=>{
    entries.replaceChildren();
@@ -355,7 +368,8 @@ function chats(){
  const newroom=node('details','',node('summary','','Создать беседу или канал')),name=input('Название'),kind=choose('Формат',[['group','Группа'],['channel','Канал · пишет только автор']]),closed=checkbox('Только выбранные участники',false);
  const users=members(false).map(([v,n])=>[v,checkbox(n,false)]);
  newroom.append(div(name,kind,closed,...users.map(x=>x[1]),primary('Создать',()=>act('room',{text:name.value,kind:kind.value,privacy:closed.firstChild.checked?'closed':'open',members:users.filter(x=>x[1].firstChild.checked).map(x=>x[0])}))));
- const flow=node('div','messages'),pin=sm(''),box=card(between(rooms,mini('Обновить',()=>update())),newroom,pin,flow);
+ const flow=node('div','messages '+(localStorage.getItem(pref19('room'+room))||'classic')),pin=sm(''),box=card(between(rooms,mini('Обновить',()=>update())),newroom,pin,flow);
+ const call=callPanel19(r);box.prepend(theme19());if(r.kind!=='channel')box.prepend(fold('Звонок в беседе',call.panel));
  const canPin=state.boss||state.rights.includes('moderate')||r.owner===state.id;
  let active=true,stream,rec,limit,clock,recording=false,signature='';
  function paint(){
@@ -365,11 +379,18 @@ function chats(){
  if(!state.messages)flow.append(sm('Начните беседу в Beta.'));
  for(const m of arr(state.messages)){
  const el=node('div','bubble '+(m.author===state.id?'mine':''),row(portrait(m.author),sm(nickname(m.author)+' '+(who(m.author).badge||'')+' · '+date(m.ts))),m.original&&sm('Переслано от '+nickname(m.original)),p(m.body));
- if(m.kind!=='text')el.append(btn('▶ Открыть',async()=>{const f=await rpc('media',{room,msg:m.id});const v=node(m.kind);v.controls=true;v.playsInline=true;v.src=f.url;el.append(v);await v.play()},'mini'));
+ if(m.expires){const ms=new Date(m.expires)-Date.now();if(ms<=0)continue;el.append(sm('Исчезнет · '+date(m.expires)));setTimeout(()=>el.remove(),Math.min(ms,86400000))}
+ if(who(m.author).duty){const role=tag(who(m.author).duty);role.style.color=who(m.author).tint;el.prepend(role)}
+ el.querySelector('small').className='ink-'+who(m.author).color;
+ if(m.kind==='poll')el.append(poll19(m));
+ if(['✨','💜','🚀','🥶','🎉'].includes(m.body))el.querySelector('p').className='pop19';
+ if(['audio','video'].includes(m.kind))el.append(btn('▶ Открыть',async()=>{const f=await rpc('media',{room,msg:m.id});const v=node(m.kind);v.controls=true;v.playsInline=true;v.src=f.url;el.append(v);await v.play()},'mini'));
  const reacts=Object.values(m.reacts||{});if(reacts.length)el.append(sm(reacts.join(' ')));
  const actions=node('details','',node('summary','','Реакции и действия'));
  const dest=choose('Куда переслать',state.rooms.filter(x=>x.kind!=='channel'||x.owner===state.id).map(x=>[x.id,x.title]));
  actions.append(div(row(...['❤️','🔥','👍','😂','❄️'].map(text=>mini(text,async()=>{await rpc('react',{msg:m.id,room,text});await update()}))),canPin&&mini(r.pin===m.id?'Открепить':'Закрепить',async()=>{await rpc('pin_msg',{room,msg:m.id});await update()}),dest,mini('Переслать',()=>act('forward',{msg:m.id,room:+dest.value},'Переслано'))));
+ if(m.expires||m.kind==='poll'||r.members){dest.remove();actions.querySelectorAll('button').forEach(z=>{if(['Переслать','Закрепить','Открепить'].includes(z.textContent)&&(z.textContent==='Переслать'||m.expires||m.kind==='poll'))z.remove()})}
+ if(m.kind==='text')actions.append(translate19(m.body));
  el.append(actions);flow.append(el)
  }requestAnimationFrame(()=>flow.scrollTop=bottom?flow.scrollHeight:old)
  }
@@ -377,7 +398,11 @@ function chats(){
  if(!active||refreshing)return;refreshing=true;try{await refresh(false);if(active&&state){if(state.room!==r.id)draw();else paint()}}finally{refreshing=false}
  }
  paint();
- const text=input('Сообщение'),send=primary('Отправить',async()=>{if(!text.value.trim())return;await rpc('send',{room,kind:'text',text:text.value});text.value='';await update();flow.scrollTop=flow.scrollHeight});
+ const text=input('Сообщение'),send=primary('Отправить',async()=>{if(!text.value.trim())return;if(comp.when.value||comp.ttl.value!=='0'){
+ const when=comp.when.value?new Date(comp.when.value):null;
+ if(when&&when.getTime()<Date.now())return say('Выберите время в будущем');
+ await act('timed19',{room,text:text.value,when:when?.toISOString(),ttl:+comp.ttl.value},when?'Запланировано':'Отправлено');return
+ }await rpc('send',{room,kind:'text',text:text.value});text.value='';await update();flow.scrollTop=flow.scrollHeight});
  text.onkeydown=e=>{if(e.key==='Enter')send.click()};
  const record=div();
  function release(){clearTimeout(limit);stream?.getTracks().forEach(x=>x.stop());stream=null}
@@ -394,9 +419,9 @@ function chats(){
  rec.start();const stop=()=>{if(rec.state==='recording')rec.stop()};limit=setTimeout(stop,15000);record.replaceChildren(btn('● Остановить · до 15 секунд',stop,'danger'))
  }catch{release();controls();say('Проверьте доступ к камере и микрофону')}
  }
- controls();if(r.kind==='group'||r.owner===state.id)box.append(row(text,send),record);else box.append(sm('Публиковать может только автор канала.'));
+ const comp=compose19(text,send);controls();if(r.kind!=='channel'||r.owner===state.id)box.append(row(text,send),comp.box,record);else box.append(sm('Публиковать может только автор канала.'));
  clock=setInterval(()=>{if(!document.hidden&&!flow.querySelector('details[open],video,audio'))update()},6500);
- clean=()=>{active=false;clearInterval(clock);if(rec?.state==='recording')rec.stop();release()};
+ clean=()=>{call.stop();active=false;clearInterval(clock);if(rec?.state==='recording')rec.stop();release()};
  return div(title('Чаты'),box)
 }
 async function credential(enroll){
@@ -436,5 +461,202 @@ async function boot(){
  entrance()
  }catch{entrance('Не удалось открыть сессию Beta.')}
 }
+const fold=(label,...xs)=>node('details','fold19',node('summary','',label),div(...xs));
+const pref19=key=>'tp19:'+state.id+':'+key;
+const choice19=(label,items,value)=>{const select=choose(label,items);if(items.some(x=>x[0]===value))select.value=value;return select};
+const num19=(name,max)=>{const f=input(name,'number');f.min=1;f.max=max;return f};
+const xp19=x=>Number(x.xp||0);
+function level19(x){
+ const xp=xp19(x),meter=node('progress');meter.max=40;meter.value=xp%40;
+ return div(between(tag('УРОВЕНЬ '+(1+Math.floor(xp/40))),b(xp+' XP')),meter,sm('До следующего уровня · '+(40-meter.value)+' XP'))
+}
+function identity19(x){
+ const name=b((x.name||x.nick)+' '+(x.badge||''));name.className='ink-'+x.color;
+ const rank=x.duty?tag(x.duty):null;if(rank)rank.style.color=x.tint;
+ return row(portrait(x.id),div(name,sm('@'+x.nick+' · ID '+(x.num||'—'))),rank)
+}
+function giftName19(id){
+ const g=arr(state.gifts).find(v=>v.id===id),c=state.catalog.find(v=>v.id===g?.sku);
+ return c?c.emoji+' '+c.title+' №'+g.serial:'Подарок '+id
+}
+function profiles19(){
+ const pick=choose('Чей профиль',members()),panel=div();
+ function renderProfile(){
+  const x=who(pick.value),self=x.id===state.id;
+  const top=node('section','cover19 '+(x.cover||'polar'),identity19(x),x.about&&p(x.about),x.track&&b('♫ '+x.track),x.bday&&sm('День рождения · '+x.bday.split('-').reverse().join('.')),x.last&&sm('Был в Beta · '+date(x.last)),level19(x));
+  panel.replaceChildren(top);
+  const gifts=arr(state.gifts).filter(v=>v.owner===x.id),awards=[xp19(x)>=40&&'⭐ Первый уровень пройден',gifts.length&&'🎁 Коллекционер',x.tree?.length>=6&&'🎄 Декоратор',xp19(x)>=200&&'🏆 Зимний чемпион'].filter(Boolean);
+  if(self){
+   const bio=input('О себе'),music=input('Музыкальный статус · песня и исполнитель'),birthday=input('День рождения · ММ-ДД');
+   bio.value=x.about||'';music.value=x.track||'';birthday.value=x.bday||'';bio.maxLength=180;music.maxLength=70;
+   const cover=choice19('Обложка',[['polar','Полярная ночь'],['forest','Хвойный лес'],['rose','Зимняя заря'],['sky','Синее небо']],x.cover);
+   const color=choice19('Цвет имени',[['auto','Как в теме'],['mint','Мятный'],['peach','Персиковый'],['lilac','Сиреневый']],x.color);
+   cover.onchange=()=>top.className='cover19 '+cover.value;
+   const save=()=>{if(birthday.value&&!/^\d\d-\d\d$/.test(birthday.value))return say('Введите месяц и день, например 12-31');return act('profile19',{kind:cover.value,text:bio.value,track:music.value,bday:birthday.value,color:color.value},'Профиль сохранён')};
+   panel.append(card(h('Мой профиль'),sm('Эти поля видны участникам Beta. Дата указывается без года.'),bio,music,birthday,sm('Обложка'),cover,state.vip?color:sm('Цвет имени доступен с Premium'),primary('Сохранить профиль',save),btn('Изменить аватарку',editPhoto)));
+   if(x.job)panel.append(sm('Выговоры · '+x.job.strikes+'   /   Выплата за неделю · '+x.job.pay+' ❄'));
+  }else panel.append(blockBtn19(x.id));
+  panel.append(card(h('Витрина'),...(awards.length?awards.map(b):[sm('Первые достижения впереди')]),...gifts.map(g=>item(giftName19(g.id)))))
+ }
+ pick.onchange=renderProfile;renderProfile();
+ return div(title('Профили'),pick,panel)
+}
+function blockBtn19(target){
+ const on=arr(state.blockedIds).includes(target);
+ return btn(on?'Разблокировать':'Заблокировать',()=>act('block19',{target,kind:on?'off':'on'}))
+}
+function privacy19(){
+ const x=who(state.id),ppl=members(false),select=choose('Кого заблокировать',ppl);
+ return card(h('Конфиденциальность'),sm(x.hidden?'Последний визит скрыт':'Участники видят время последнего входа'),btn(x.hidden?'Показывать время визита':'Скрыть время визита',()=>act('privacy19',{hidden:!x.hidden})),fold('Чёрный список · '+arr(state.blockedIds).length,sm('Скрывает сообщения друг друга в Beta и ограничивает обмен, приглашения на дуэли и звонки.'),ppl.length>0&&select,ppl.length>0&&btn('Добавить в список',()=>act('block19',{target:select.value,kind:'on'})),...arr(state.blockedIds).map(id=>between(nickname(id),blockBtn19(id)))),fold('История входов',...arr(state.visits).map(v=>item(b(date(v.ts)),sm(v.device)))))
+}
+function position19(x){
+ const name=input('Название должности'),tint=input('Цвет префикса','color'),pay=num19('Снежинок за неделю',5000),why=input('Причина выговора или снятия');
+ name.value=x.duty||'';tint.value=x.tint||'#ffd090';pay.value=x.job?.pay||0;pay.min=0;
+ const job=(kind,text)=>act('job19',{target:x.id,kind,text,tint:tint.value,pay:+pay.value});
+ return fold('Должность и выплаты',sm('Название и цвет видны в профиле и чате. Права настраиваются отдельно. Для снятия должности очистите название.'),name,tint,sm('За неделю · до 5000 ❄'),pay,primary('Назначить или повысить',()=>job('appoint',name.value)),sm('Последняя выплата · '+(x.job?.last||'нет')),btn('Выплатить зарплату',()=>confirm('Начислить '+(x.job?.pay||0)+' ❄ участнику @'+x.nick+'?')&&job('pay','')),b('Выговоры · '+(x.job?.strikes||0)),why,row(btn('Выговор',()=>job('strike',why.value)),btn('Снять выговор',()=>job('pardon',why.value))))
+}
+function market19(){
+ const mine=arr(state.gifts).filter(v=>v.owner===state.id&&!arr(state.lots).some(l=>l.gift===v.id)),select=choose('Подарок для продажи',mine.map(v=>[v.id,giftName19(v.id)])),price=num19('Цена в снежинках',100000);
+ const action=(kind,args)=>act('market19',{kind,...args});
+ const sell=kind=>action(kind,{gift:+select.value,price:+price.value});
+ const items=arr(state.lots).map(l=>{
+  const owner=l.seller===state.id,take=num19('Предложить от '+(l.price+1),100000);
+  take.value=l.price+1;
+  return item(b(giftName19(l.gift)),sm(nickname(l.seller)+' · '+(l.ends?'Аукцион до '+date(l.ends):'Продажа')),b(l.price+' ❄'),owner?(l.bidder?sm('Уже есть ставка'):btn('Снять с продажи',()=>action('cancel',{lot:l.id}))):l.ends?(l.bidder===state.id?tag('ВЫ ЛИДИРУЕТЕ'):row(take,btn('Сделать ставку',()=>confirm('Зарезервировать '+take.value+' ❄?')&&action('bid',{lot:l.id,price:+take.value})))):primary('Купить за '+l.price+' ❄',()=>confirm('Купить '+giftName19(l.gift)+'?')&&action('take',{lot:l.id})))
+ });
+ return card(between(h('Маркетплейс'),mini('Обновить торги',()=>refresh())),sm('Только тестовые снежинки. Ставка резервируется до конца торгов или до более высокой ставки. Итог рассчитывается при следующем обновлении.'),mine.length>0?fold('Выставить подарок',select,price,sm('Выставление закроет предложения обмена этим подарком.'),row(btn('Продать',()=>sell('sale')),btn('Аукцион на час',()=>sell('auction')))):sm('Сначала приобретите подарок в магазине.'),...(items.length?items:[sm('Открытых лотов пока нет')]))
+}
+function challenges19(){
+ const self=who(state.id),ppl=members(false),to=choose('Соперник',ppl),labels=['Снежок','Щит','Ветер'],moves=()=>choose('Приём',labels.map((n,i)=>[i,n])),movePick=moves();
+ const duel=fold('Снежная дуэль',sm('Щит останавливает снежок, ветер сдувает щит, снежок побеждает ветер. Соперник не видит ваш выбор. Вызов действует сутки.'),ppl.length?div(to,movePick,btn('Бросить вызов',()=>act('duel19',{kind:'challenge',target:to.value,move:+movePick.value}))):sm('Нужен ещё один участник Beta'));
+ for(const d of arr(state.duels)){
+  const m=moves(),answer=d.opponent===state.id;
+  duel.append(item(b(nickname(answer?d.player:d.opponent)),answer&&m,answer&&btn('Ответить на вызов',()=>act('duel19',{kind:'answer',id:d.id,move:+m.value})),btn('Отменить дуэль',()=>act('duel19',{kind:'cancel',id:d.id,move:0}))))
+ }
+ const water=node('div','water19','🧊'),cast=btn('Забросить удочку',async()=>{
+  const res=await rpc('season19',{kind:'cast'});water.textContent='🎣 Ждём…';cast.hidden=false;cast.style.display='none';
+  const hook=primary('Подсечь!',()=>act('season19',{kind:'catch'}));
+  setTimeout(()=>{if(!water.isConnected)return;water.textContent='🐟 Клюёт!';water.append(hook);setTimeout(()=>{if(water.isConnected){water.textContent='Ушла под лёд';cast.style.display=''}},3000)},res.wait)
+ });
+ return card(level19(self),sm('За день · вход +10 XP, первый улов и заезд по +20 XP, задания и календарь по +15 XP.'),arr(state.awards).includes('daily'+state.day)?tag('БОНУС ПОЛУЧЕН'):primary('Забрать 15 ❄ и 10 XP',()=>act('season19',{kind:'daily'})),fold('Зимняя рыбалка',sm('Подсеките за 3 секунды. Первый улов дня приносит 10 ❄.'),water,cast),duel,fold('Рейтинг по опыту',...state.people.filter(v=>v.active).sort((x,y)=>xp19(y)-xp19(x)).map(v=>between(nickname(v.id),b(xp19(v)+' XP')))))
+}
+function festival19(){
+ const x=who(state.id);let value=x.tree||'';const toys=['⭐','🔴','🔵','🟡','🟣'],tree=node('div','fir19');
+ function paint(){tree.replaceChildren(node('div','','🎄'),node('span','',...Array.from(value,c=>toys[+c-1])))}
+ paint();const santa=choose('Сюрприз',['🎁','🧸','🎅','🦌','🛷'].map(x=>[x,x]));
+ const pass=fold('Зимний пропуск · 10 этапов',level19(x));
+ for(let i=1;i<=10;i++){
+  const claim=mini(arr(state.awards).includes('pass19_'+i)?'Получено':i*10+' ❄',()=>act('season19',{kind:'pass',tier:i}));
+  claim.disabled=xp19(x)<40*i||arr(state.awards).includes('pass19_'+i);pass.append(between(b(40*i+' XP'),claim))
+ }
+ return card(pass,fold('Моя ёлка',tree,row(...toys.map((n,i)=>mini(n,()=>{value=(value+(i+1)).slice(0,12);paint()}))),row(btn('Убрать игрушку',()=>{value=value.slice(0,-1);paint()}),primary('Сохранить ёлку',()=>act('season19',{kind:'tree',text:value})))),fold('Тайный Санта',sm('Выберите сюрприз для случайной пары. Когда найдётся второй участник, вы оба получите по 30 ❄ и открытке в событиях.'),state.santa?tag(state.santa==='done'?'ОБМЕН ЗАВЕРШЁН':'ИЩЕМ ПАРУ'):div(santa,btn('Участвовать',()=>act('season19',{kind:'santa',text:santa.value})))))
+}
+function callPanel19(r){
+ const panel=div();let live=null;
+ const reset=()=>panel.replaceChildren(sm('До 6 участников. Прямое соединение WebRTC может раскрыть IP собеседникам. Выход из чата завершит звонок.'),row(btn('Голосовая комната',()=>join(false)),btn('Видеозвонок',()=>join(true))));
+ async function join(video){
+  if(live)return;
+  if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)return say('В этом браузере звонки недоступны');
+  const session={},peers=new Map(),grid=node('div','peers19'),status=sm('Подключение…');
+  let stream,connection,timer,since=0,errors=0;
+  const active=()=>live===session;
+  const send=(kind,extra={})=>rpc('call19',{room:r.id,kind,connection,...extra});
+  function remove(key){const p=peers.get(key);if(p){p.pc.close();p.tile.remove();peers.delete(key)}}
+  function leaveCall(){
+   if(!active())return;
+   live=null;clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop());
+   for(const key of peers.keys())remove(key);
+   if(connection&&state)send('leave').catch(()=>{});
+   reset()
+  }
+  session.stop=leaveCall;live=session;
+  const exit=btn('Выйти из звонка',leaveCall,'danger');panel.replaceChildren(status,exit);
+  function tile(id,mine=false){
+   const media=node('video');media.playsInline=true;media.autoplay=true;media.muted=mine;
+   const start=mini('Включить звук',()=>media.play());start.hidden=true;
+   media.onplaying=()=>start.hidden=true;
+   const label=sm(nickname(id)),box=div(label,media,start);grid.append(box);return {media,tile:box,label,start}
+  }
+  async function connect(person){
+   const key=person.conn;
+   const pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]});
+   const entry={...tile(person.uid),pc,ice:[]};peers.set(key,entry);
+   const signal=payload=>send('signal',{to:key,payload});
+   pc.onicecandidate=e=>{if(active()&&e.candidate)signal({candidate:e.candidate.toJSON()}).catch(()=>{})};
+   pc.ontrack=e=>{entry.media.srcObject=e.streams[0];entry.media.play().catch(()=>entry.start.hidden=false)};
+   pc.onconnectionstatechange=()=>{entry.label.textContent=nickname(person.uid)+(pc.connectionState==='connected'?' · в эфире':pc.connectionState==='failed'?' · нет связи':' · подключение')};
+   for(const t of stream.getTracks())pc.addTrack(t,stream);
+   if(!video&&person.video)pc.addTransceiver('video',{direction:'recvonly'});
+   entry.signal=signal;
+   if(connection<key){
+    await pc.setLocalDescription(await pc.createOffer());
+    await signal({description:pc.localDescription.toJSON()})
+   }
+  }
+  async function sync(data){
+   if(!active())return;
+   try{
+    data=data||await send('sync',{since});if(!active())return;
+    const people=arr(data.peers);
+    for(const key of peers.keys())if(!people.some(x=>x.conn===key))remove(key);
+    for(const person of people)if(!peers.has(person.conn))await connect(person);
+    for(const ev of arr(data.signals)){
+     const entry=peers.get(ev.src);since=Math.max(since,ev.id);if(!entry)continue;
+     const {pc,ice,signal}=entry,{candidate,description}=ev.payload;
+     if(description){
+      if(!['answer','offer'].includes(description.type))continue;
+      await pc.setRemoteDescription(description);
+      for(const c of ice.splice(0))await pc.addIceCandidate(c);
+      if(description.type==='offer'){await pc.setLocalDescription(await pc.createAnswer());await signal({description:pc.localDescription.toJSON()})}
+     }else if(candidate){if(pc.remoteDescription)await pc.addIceCandidate(candidate);else ice.push(candidate)}
+    }
+    status.textContent=people.length?'В комнате · '+(people.length+1):'Вы в эфире. Ждём других участников…';errors=0
+   }catch(e){if(++errors>=3){leaveCall();say(e.message);return}status.textContent='Восстанавливаем соединение…'}
+   if(active())timer=setTimeout(()=>sync(),1800)
+  }
+  try{
+   stream=await navigator.mediaDevices.getUserMedia({audio:true,video:video?{width:480,height:360,facingMode:'user'}:false});
+   if(!active()){stream.getTracks().forEach(t=>t.stop());return}
+   const res=await send('join',{video});connection=res.connection;
+   if(!active()){send('leave').catch(()=>{});return}
+   const mine=tile(state.id,true);mine.media.srcObject=stream;
+   const toggle=(track,caption)=>{const z=btn(caption+' · вкл',()=>{track.enabled=!track.enabled;z.textContent=caption+(track.enabled?' · вкл':' · выкл')});return z};
+   panel.replaceChildren(status,grid,row(toggle(stream.getAudioTracks()[0],'Микрофон'),video&&toggle(stream.getVideoTracks()[0],'Камера'),exit));sync(res)
+  }catch(e){leaveCall();say(e.message)}
+ }
+ reset();return {panel,stop:()=>live?.stop(),active:()=>!!live}
+}
+function poll19(m){
+ const box=div(sm('Анонимный опрос · можно изменить голос'));
+ arr(m.options).forEach((v,i)=>box.append(btn((m.voted===i+1?'✓ ':'')+v+' · '+(m.counts?.[i+1]||0),()=>act('vote19',{room,msg:m.id,choice:i+1}))));
+ return box
+}
+function translate19(text){
+ const target=choose('Язык перевода',[['ru','Русский'],['en','English'],['de','Deutsch'],['es','Español'],['fr','Français'],['tr','Türkçe']]),output=p('');
+ const translate=btn('Перевести',async()=>{
+  const from=/[а-яё]/i.test(text)?'ru':'en',to=target.value;
+  if(window.Translator&&from!==to){
+   try{const t=await Translator.create({sourceLanguage:from,targetLanguage:to});output.textContent=await t.translate(text);t.destroy();return}catch{}
+  }
+  const link=node('a','ok','Открыть Яндекс Переводчик ↗');link.target='_blank';link.rel='noopener noreferrer';link.href='https://translate.yandex.ru/?lang='+to+'&text='+encodeURIComponent(text);
+  link.onclick=e=>{if(!confirm('Отправить текст этого сообщения в Яндекс Переводчик?'))e.preventDefault()};
+  output.replaceChildren(sm('Локальный перевод недоступен. По ссылке текст будет передан Яндексу.'),link)
+ });
+ if(/[а-яё]/i.test(text))target.value='en';
+ return div(target,translate,output)
+}
+function compose19(text,send){
+ const when=input('Когда отправить','datetime-local'),ttl=choose('Удалить через',[['0','Не удалять'],['60','Через минуту'],['3600','Через час'],['86400','Через сутки']]);
+ const q=input('Вопрос'),answers=node('textarea');answers.placeholder='Варианты ответов, каждый с новой строки';answers.rows=4;
+ const extra=fold('Таймер и отложенная отправка',sm('Укажите местное время в пределах 30 дней или оставьте пустым для отправки сейчас.'),when,ttl,...arr(state.queued).map(m=>item(sm(date(m.ts)),p(m.body),mini('Отменить отправку',()=>act('unschedule19',{room,msg:m.id})))));
+ when.oninput=ttl.onchange=()=>send.textContent=when.value?'Запланировать':ttl.value==='0'?'Отправить':'Отправить с таймером';
+ return {when,ttl,box:div(extra,fold('Создать анонимный опрос',q,answers,primary('Опубликовать опрос',()=>act('poll19',{room,text:q.value,options:answers.value.split('\n')}))),state.vip&&row(...['✨','💜','🚀','🥶','🎉'].map(e=>btn(e,()=>{text.value+=e;text.focus()},'pop19'))))}
+}
+function theme19(){
+ const key=pref19('room'+room),pick=choice19('Оформление беседы',[['classic','Как в приложении'],['plum','Ежевика'],['ocean','Океан'],['spruce','Хвоя']],localStorage.getItem(key));
+ pick.onchange=()=>{localStorage.setItem(key,pick.value);document.querySelector('.messages').className='messages '+pick.value};
+ return pick
+}
+
 boot();
 setInterval(async()=>{if(state&&!document.hidden&&tab!=='chat'&&!refreshing&&!pending){refreshing=true;try{await refresh(false)}finally{refreshing=false}}},30000);

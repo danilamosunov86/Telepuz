@@ -17,3 +17,27 @@
 .photoView .avatar{width:124px;height:124px;font-size:48px}
 .photoDialog canvas{width:min(100%,32dvh);height:auto;aspect-ratio:1;justify-self:center;cursor:grab;border-radius:50%;box-shadow:0 0 0 3px #ab93ff}
 .photoDialog input[type=range]{accent-color:var(--mint);padding:0}
+
+body{background:radial-gradient(ellipse at top left,#31266555,transparent 70%),var(--bg);background-attachment:fixed}
+body.live19:before{content:"";position:fixed;inset:-30%;z-index:-1;background:radial-gradient(ellipse at 26% 14%,#8365ff42,transparent 36%),radial-gradient(ellipse at 80% 44%,#05ecc023,transparent 32%);animation:aurora19 17s ease-in-out infinite alternate;pointer-events:none}
+@keyframes aurora19{to{transform:translate(-10%,14%) rotate(-18deg)}}
+@keyframes enter19{from{opacity:.6;transform:translateY(6px)}}
+@keyframes pop19{50%{transform:scale(1.16) rotate(-8deg)}}
+main{animation:enter19 .23s ease-out}
+main,main *,nav{min-width:0;overflow-wrap:anywhere}main .avatar{min-width:46px}main .bubble .avatar{min-width:28px}
+section:not(.hero,.control,.cover19,.gift),.cardbtn{background:color-mix(in srgb,var(--panel) 80%,transparent);border-color:#c8ddff24;box-shadow:inset 0 1px #ecf7ff12,0 8px 34px #09092030;backdrop-filter:blur(16px)}
+header .brand img{height:42px;object-fit:cover}.hero{min-height:235px;background-image:linear-gradient(90deg,#170d52f5,#2d1c8588 57%,#13479309),url(slope.svg)}.hero h1{font-size:clamp(38px,6vw,58px);line-height:1.05}.hero p{max-width:300px}
+nav{background:#11152bd9;backdrop-filter:blur(22px) saturate(1.6);border:1px solid #ffffff20;box-shadow:inset 0 1px #fafaff20,0 8px 36px #05081b54;padding:6px;border-radius:23px}
+nav button{font-size:13px;border-radius:18px;min-width:70px}nav .on{background:linear-gradient(130deg,var(--accent),#8356d6);box-shadow:0 4px 15px #7640ef40}
+.cardbtn svg{width:29px;height:29px;flex:none}.cardbtn small{margin-top:5px}
+.fold19{border:1px solid #ffffff23;border-radius:16px;padding:13px;background:#08102d26}.fold19 summary{cursor:pointer;font-weight:650}.fold19[open] summary{margin-bottom:14px}.fold19>button{margin-top:8px;width:100%}
+.cover19{min-height:230px;align-content:end;background:linear-gradient(0deg,#141435f5,#15125544),url(slope.svg) center/cover}.cover19 .avatar{width:72px;height:72px;font-size:32px}.cover19 small{color:#ebeafe}
+.rose{background:radial-gradient(circle at 78% 0%,#ffca88,transparent 31%),linear-gradient(135deg,#c04273,#461855 78%)}.forest{background:linear-gradient(142deg,#088c81,#04242b)}.sky{background:radial-gradient(ellipse at top right,#7ce5ff77,transparent 60%),linear-gradient(120deg,#2948a6,#202049)}
+.ink-mint{color:#84ffdc}.ink-peach{color:#ffd5ac}.ink-lilac{color:#dcc2ff}
+progress{width:100%;accent-color:var(--mint);height:12px}.water19,.fir19{padding:24px;text-align:center;background:linear-gradient(#214b8a,#136991);border-radius:18px;font-size:35px}.fir19{background:radial-gradient(#23576a,#0b273b);font-size:110px;position:relative}.fir19 span{display:block;font-size:21px;max-width:185px;letter-spacing:5px;margin:auto;line-height:1.6}
+.pop19{font-size:25px;animation:pop19 1.9s ease-in-out infinite}
+.messages{border-radius:17px;padding:10px;min-height:120px;align-content:start;grid-template-columns:minmax(0,1fr)}.messages.plum{background:linear-gradient(140deg,#672457,#39183c)}.messages.ocean{background:linear-gradient(130deg,#034766,#122043)}.messages.spruce{background:linear-gradient(140deg,#0b584a,#0b222e)}
+.bubble{white-space:normal}.bubble p{white-space:pre-wrap}.bubble .row small{flex:1}.bubble details[open]{width:100%}.bubble button{white-space:normal}
+.peers19{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}.peers19 video{background:#101332;border-radius:14px;width:100%;max-height:35dvh}
+@media(max-width:670px){nav{bottom:8px;left:8px;right:8px;padding:5px 5px calc(6px + env(safe-area-inset-bottom))}nav button{font-size:11px;min-width:63px}.hero{min-height:218px}.hero p{max-width:210px}header .brand img{height:34px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cardbtn{display:grid;padding:14px;gap:7px}.cardbtn b{display:none}.cardbtn small{font-size:12px}.grid section{padding:12px}.grid h2{font-size:17px}.grid button{font-size:13px;padding:8px}.bubble{max-width:96%}}
+@media(prefers-reduced-motion:reduce){body.live19:before,main,.pop19{animation:none}}
