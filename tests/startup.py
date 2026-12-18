@@ -432,7 +432,9 @@ with sync_playwright() as pw:
 
 
     # Isolated Beta UI, no network or production sessions.
-    browser = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+    browser = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'])
+    calls19={}
+    signals19=[]
     page = browser.new_page(viewport={'width':360,'height':760})
     page.set_default_timeout(4500)
     errors = []
@@ -451,6 +453,16 @@ with sync_playwright() as pw:
             if r.request.method=='OPTIONS' or r.request.post_data_json['cmd']=='lock':
                 return r.fulfill(headers=headers,json={})
             req=r.request.post_data_json
+            identity='demo' if r.request.frame.page==page else ('second' if r.request.frame.page==other else 'third')
+            if req['cmd']=='call19':
+                args=req['args']
+                if args['kind']=='join':
+                    calls19[identity]=dict(uid=identity,conn=identity,video=args['video'])
+                if args['kind']=='leave':
+                    calls19.pop(identity,None)
+                if args['kind']=='signal':
+                    signals19.append(dict(id=len(signals19)+1,src=identity,dest=args['to'],payload=args['payload']))
+                return r.fulfill(headers=headers,json=dict(connection=identity,peers=[v for k,v in calls19.items() if k!=identity],signals=[s for s in signals19 if s['dest']==identity and s['id']>args.get('since',0)]))
             if req['cmd']=='avatar':
                 photos.clear()
                 if req['args']['kind']=='set':
@@ -458,12 +470,16 @@ with sync_playwright() as pw:
                 return r.fulfill(headers=headers,json={})
             if req['cmd']=='photos':
                 return r.fulfill(headers=headers,json={'photos':photos})
-            return r.fulfill(headers=headers,json=dict(id='demo',boss=role=='owner',rights=['moderate'] if role=='mod' else [],vip=True,stars=3000,snow=200,day='2026-12-17',holiday=True,people=[dict(id='demo',nick='tester',photoRev='rev' if photos else None,name='Test',creator=role=='owner',wallet=dict(stars=3000,snow=200) if role=='owner' else None,active=True,theme='night',badge='✦',frame='none'),dict(id='second',name='Guest',nick='guest',active=True,rights=[],warnings=0)],rooms=[dict(id=1,title='Общая беседа',owner='demo',kind='group')],room=1,catalog=[dict(id=1,title='Сова',emoji='🦉',price=50,cap=500,issued=0)],tasks=[0,0],devices=[]))
+            return r.fulfill(headers=headers,json=dict(id=identity,boss=role=='owner',rights=['moderate'] if role=='mod' else [],vip=True,stars=3000,snow=200,day='2026-12-17',holiday=True,people=[dict(id='demo',nick='tester',photoRev='rev' if photos else None,name='Test',creator=role=='owner',wallet=dict(stars=3000,snow=200) if role=='owner' else None,active=True,theme='night',badge='✦',frame='none'),dict(id='second',name='Guest',nick='guest',active=True,rights=[],warnings=0)],rooms=[dict(id=1,title='Общая беседа',owner='demo',kind='group')],room=1,catalog=[dict(id=1,title='Сова',emoji='🦉',price=50,cap=500,issued=0)],tasks=[0,0],devices=[],gifts=[dict(id=2,owner='demo',sku=1,serial=7)],messages=[dict(id=1,kind='poll',author='demo',body='Выбор',options=['Да','Нет'],counts={'1':1})]))
         r.abort()
     page.route('**/*',preview)
     page.goto(url+'beta/')
-    for section in ['Обзор','Чаты','Игры','Магазин','Зима','Premium','Защита','Админ-панель']:
+    for section in ['Обзор','Профиль','Чаты','Игры','Магазин','Зима','Premium','Защита','Админ-панель']:
         page.locator('nav').get_by_role('button',name=section,exact=True).click()
+        for label in {'Профиль':['Сохранить профиль'],'Чаты':['Звонок в беседе','Создать анонимный опрос','Таймер и отложенная отправка'],'Игры':['Зимняя рыбалка','Снежная дуэль'],'Магазин':['Выставить подарок'],'Зима':['Тайный Санта','Моя ёлка'],'Защита':['История входов']}.get(section,[]):
+            el=page.get_by_text(label,exact=True)
+            el.wait_for()
+            if section!='Профиль': el.click()
         assert not errors, errors
         assert page.locator('main section').count() > 0, (section,page.locator('#toast').inner_text())
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'), section
@@ -472,6 +488,8 @@ with sync_playwright() as pw:
     button('Начислить').wait_for()
     page.get_by_placeholder('Поиск по имени или нику').fill('guest')
     button('Сохранить права').wait_for()
+    page.get_by_text('Должность и выплаты',exact=True).click()
+    button('Выплатить зарплату').wait_for()
     for name in ['Жалобы','Промокоды','Журнал','Участники']:
         button(name).click()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'), name
@@ -504,6 +522,30 @@ with sync_playwright() as pw:
     page.locator('dialog').wait_for(state='detached')
     page.locator('.photoButton img').wait_for(state='detached')
     assert not photos and not errors, errors
+    other=browser.new_page(viewport={'width':375,'height':800})
+    other.route('**/*',preview)
+    other.on('pageerror',lambda err:errors.append(str(err)))
+    other.goto(url+'beta/')
+    audioPeer=browser.new_page(viewport={'width':360,'height':800})
+    audioPeer.route('**/*',preview)
+    audioPeer.on('pageerror',lambda err:errors.append(str(err)))
+    audioPeer.goto(url+'beta/')
+    for peer in [page,other,audioPeer]:
+        peer.locator('nav').get_by_role('button',name='Чаты',exact=True).click()
+        peer.get_by_text('Звонок в беседе',exact=True).click()
+        peer.get_by_role('button',name=('Голосовая комната' if peer==audioPeer else 'Видеозвонок'),exact=True).click()
+        peer.locator('.peers19 video').first.wait_for(timeout=9000)
+    for peer in [page,other,audioPeer]:
+        peer.wait_for_function("""()=>{
+          const media=Array.from(document.querySelectorAll('.peers19 video'));
+          return media.length===3 && media.filter(m=>m.videoWidth>0).length===2 && media.every(m=>m.srcObject?.getAudioTracks()[0]?.readyState==='live')
+        }""", timeout=30000)
+        peer.evaluate("()=>window.localTracks=document.querySelector('.peers19 video').srcObject.getTracks()")
+    for peer in [page,other,audioPeer]:
+        peer.get_by_role('button',name='Выйти из звонка').click()
+        peer.wait_for_function("()=>localTracks.every(t=>t.readyState==='ended')")
+    assert not errors,errors
+    print('Beta three-peer WebRTC video, voice and device release passed')
     print('Beta avatar crop, upload, reload and removal passed')
     print('Beta mobile navigation passed for creator, moderator and tester')
     browser.close()
