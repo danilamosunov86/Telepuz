@@ -1,0 +1,2 @@
+alter table public.telegram_publications add column channel_username text not null default 'telepuziks';
+alter table public.telegram_publications add constraint telegram_publication_channel check (channel_username in ('telepuziks','TelepuzOfficial'));

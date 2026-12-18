@@ -119,7 +119,10 @@ with sync_playwright() as pw:
     window.calls=[];window.botReady=false;
     document.getElementById('app-update')?.remove();
     const functions={invoke:async(name,{body})=>{
-      if(body.action==='history')return {data:{ok:true,items:[]}};
+      if(body.action==='history')return {data:{ok:true,items:['telepuziks','TelepuzOfficial'].map(channel_username=>({channel_username,telegram_message_id:25,created_at:new Date(),status:'sent',body:'test'}))}};
+      if(name==='telegram-check')return {data:{ok:true,message:'Бот может публиковать'}};
+      if(name==='telegram-publish'&&body.get('channel')!=='TelepuzOfficial')throw Error('Wrong channel');
+      if(name==='max-publish'&&body.has('channel'))throw Error('Wrong MAX payload');
       if(body.action==='check')return {data:{ok:window.botReady,title:'Telepuz'}};
       window.calls.push(name);return {data:{ok:true,status:'sent'}};
     }};
@@ -129,6 +132,12 @@ with sync_playwright() as pw:
     await telegramControl();
  }""")
  dest=page.get_by_label('Куда опубликовать')
+ assert '@TelepuzOfficial' in dest.locator('option[value=telegram]').inner_text()
+ assert page.get_by_text('Добавить бота в канал ↗',exact=True).get_attribute('href')=='https://t.me/TelepuzOfficialBot?startchannel&admin=post_messages'
+ page.get_by_text('Проверить права бота в канале',exact=True).click()
+ page.get_by_text('✓ Бот может публиковать',exact=True).wait_for()
+ assert page.locator('a[href="https://t.me/telepuziks/25"]').count()==1
+ assert page.locator('a[href="https://t.me/TelepuzOfficial/25"]').count()==1
  assert dest.input_value()=='telegram' and dest.locator('option[value=max]').is_disabled()
  editor=page.get_by_label('Текст публикации',exact=True)
  editor.fill('Новости Beta')
@@ -147,12 +156,12 @@ with sync_playwright() as pw:
  assert page.evaluate('window.calls.slice(1)')==['telegram-publish','max-publish']
  print('MAX manual share, disabled bot, independent Telegram and dual dispatch passed')
  page.evaluate("""async()=>{tab=4;peer=null;chat=-1;await render()}""")
- group=page.locator('.tp-community')
+ group=page.locator('.official-channel')
  assert group.is_visible()
- assert group.locator('a.tp-join').get_attribute('href')=='https://tgai.link/TelepuzOfficial'
+ assert not page.locator('.tp-community').count()
  assert group.get_by_text('@TelepuzOfficial',exact=True).get_attribute('href')=='https://t.me/TelepuzOfficial'
  assert page.locator('.official-channel').get_by_text('Перейти в канал',exact=True).is_visible()
  assert group.bounding_box()['width']<=375
- print('Telepuz group invite and separate channel passed')
+ print('Telegram destination, bot check and historic links passed')
  print('OK')
  b.close()
