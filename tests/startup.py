@@ -458,12 +458,16 @@ with sync_playwright() as pw:
                 return r.fulfill(headers=headers,json={})
             if req['cmd']=='photos':
                 return r.fulfill(headers=headers,json={'photos':photos})
-            return r.fulfill(headers=headers,json=dict(id='demo',boss=role=='owner',rights=['moderate'] if role=='mod' else [],vip=True,stars=3000,snow=200,day='2026-12-17',holiday=True,people=[dict(id='demo',nick='tester',photoRev='rev' if photos else None,name='Test',creator=role=='owner',wallet=dict(stars=3000,snow=200) if role=='owner' else None,active=True,theme='night',badge='✦',frame='none'),dict(id='second',name='Guest',nick='guest',active=True,rights=[],warnings=0)],rooms=[dict(id=1,title='Общая беседа',owner='demo',kind='group')],room=1,catalog=[dict(id=1,title='Сова',emoji='🦉',price=50,cap=500,issued=0)],tasks=[0,0],devices=[]))
+            return r.fulfill(headers=headers,json=dict(id='demo',boss=role=='owner',rights=['moderate'] if role=='mod' else [],vip=True,stars=3000,snow=200,day='2026-12-17',holiday=True,people=[dict(id='demo',nick='tester',photoRev='rev' if photos else None,name='Test',creator=role=='owner',wallet=dict(stars=3000,snow=200) if role=='owner' else None,active=True,theme='night',badge='✦',frame='none'),dict(id='second',name='Guest',nick='guest',active=True,rights=[],warnings=0)],rooms=[dict(id=1,title='Общая беседа',owner='demo',kind='group')],room=1,catalog=[dict(id=1,title='Сова',emoji='🦉',price=50,cap=500,issued=0)],tasks=[0,0],devices=[],gifts=[dict(id=2,owner='demo',sku=1,serial=7)],messages=[dict(id=1,kind='poll',author='demo',body='Выбор',options=['Да','Нет'],counts={'1':1})]))
         r.abort()
     page.route('**/*',preview)
     page.goto(url+'beta/')
-    for section in ['Обзор','Чаты','Игры','Магазин','Зима','Premium','Защита','Админ-панель']:
+    for section in ['Обзор','Профиль','Чаты','Игры','Магазин','Зима','Premium','Защита','Админ-панель']:
         page.locator('nav').get_by_role('button',name=section,exact=True).click()
+        for label in {'Профиль':['Сохранить профиль'],'Чаты':['Звонок в беседе','Создать анонимный опрос','Таймер и отложенная отправка'],'Игры':['Зимняя рыбалка','Снежная дуэль'],'Магазин':['Выставить подарок'],'Зима':['Тайный Санта','Моя ёлка'],'Защита':['История входов']}.get(section,[]):
+            el=page.get_by_text(label,exact=True)
+            el.wait_for()
+            if section!='Профиль': el.click()
         assert not errors, errors
         assert page.locator('main section').count() > 0, (section,page.locator('#toast').inner_text())
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'), section
@@ -472,6 +476,8 @@ with sync_playwright() as pw:
     button('Начислить').wait_for()
     page.get_by_placeholder('Поиск по имени или нику').fill('guest')
     button('Сохранить права').wait_for()
+    page.get_by_text('Должность и выплаты',exact=True).click()
+    button('Выплатить зарплату').wait_for()
     for name in ['Жалобы','Промокоды','Журнал','Участники']:
         button(name).click()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'), name
