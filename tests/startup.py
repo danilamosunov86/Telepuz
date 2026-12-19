@@ -42,7 +42,7 @@ with sync_playwright() as pw:
     movie.route('**/*',lambda r:r.abort())
     movie.route(url,lambda r:r.fulfill(status=200,content_type='text/html',body=html))
     movie.route(url+'vendor/supabase-2.49.4.js',lambda r:r.fulfill(content_type='application/javascript',body=sdk))
-    movie.route(url+'winter-017.mp4',lambda r:r.fulfill(content_type='video/mp4',path='winter-017.mp4'))
+    movie.route(url+'Telepuz-0.19.0.mp4',lambda r:r.fulfill(content_type='video/mp4',path='Telepuz-0.19.0.mp4'))
     movie.goto(url)
     overlay=movie.locator('#winter-film')
     overlay.wait_for(state='visible')
@@ -423,7 +423,7 @@ with sync_playwright() as pw:
     ctx.set_offline(True)
     page.reload(wait_until='domcontentloaded')
     page.get_by_text('Вход в Telepuz',exact=True).wait_for()
-    assert page.evaluate("async()=> (await (await caches.open('telepuz-shell-0.17.0')).keys()).length") == 2
+    assert page.evaluate("async()=> (await (await caches.open('telepuz-shell-0.19.0')).keys()).length") == 2
     ctx.close()
     server.shutdown()
     print('Offline shell and SDK loaded without caching user data')
