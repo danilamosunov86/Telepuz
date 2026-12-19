@@ -1,0 +1,16 @@
+name: Winter 19 mobile smoke
+on:
+  push:
+    branches: [winter19-check-97ca4]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m pip install playwright
+      - run: python tests/mobile_winter19.py
