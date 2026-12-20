@@ -3,6 +3,7 @@ from playwright.sync_api import sync_playwright
 
 url = 'https://telepuz.test/Telepuz/'
 html = Path('index.html').read_text()
+assert '<div id="splash" role="status" aria-live="polite">' in html
 sdk = Path('vendor/supabase-2.49.4.js').read_text()
 
 with sync_playwright() as pw:
@@ -430,7 +431,7 @@ with sync_playwright() as pw:
     ctx.set_offline(True)
     page.reload(wait_until='domcontentloaded')
     page.get_by_text('Вход в Telepuz',exact=True).wait_for()
-    assert page.evaluate("async()=> (await (await caches.open('telepuz-shell-0.20.0')).keys()).length") == 2
+    assert page.evaluate("async()=> (await (await caches.open('telepuz-shell-0.21.0')).keys()).length") == 2
     ctx.close()
     server.shutdown()
     print('Offline shell and SDK loaded without caching user data')
