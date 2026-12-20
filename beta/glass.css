@@ -37,3 +37,7 @@ section.bio20{overflow:hidden;text-align:center;justify-items:center;padding:0 0
 .tile20 h2{font-size:clamp(21px,6.1vw,36px);max-width:8em;text-shadow:0 2px 10px #1c103c;line-height:1.03}.tile20>.stack{width:50%;justify-items:start}.play20{font-size:clamp(11px,3.2vw,15px);padding:6px 14px;border-radius:20px}
 @media(min-width:720px){#app{padding-top:32px}.tile20{max-height:232px}.story20{flex-basis:72px}}
 @media(max-width:360px){.tool20{min-width:36px;padding:6px}.story20{flex-basis:55px}.tile20 h2{font-size:18px}.tabs20 button{font-size:10px}.tile20>.stack{gap:6px}.play20{padding:5px 10px}}
+#toast:not(:empty){bottom:calc(100px + env(safe-area-inset-bottom));pointer-events:none}
+header .mini{flex:none}.sheet20 .msg20{position:sticky;top:0;background:#fff;padding:6px;border-radius:8px;z-index:2}
+.story20>.stack{gap:4px}main .tag{letter-spacing:.8px}.bio20 .photoButton{padding:0}
+.sheet20 .post20 .row{flex-wrap:wrap}

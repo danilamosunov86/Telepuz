@@ -91,7 +91,7 @@ with sync_playwright() as pw:
         if section=='Профиль': page.get_by_text('Изменить профиль',exact=True).click()
         if section=='Чаты': page.locator('.chat20').first.click()
         for label in {'Профиль':['Сохранить профиль'],'Чаты':['Звонок в беседе','Создать анонимный опрос','Таймер и отложенная отправка'],'Игры':['Зимняя рыбалка','Снежная дуэль'],'Магазин':['Выставить подарок'],'Зима':['Тайный Санта','Моя ёлка'],'Защита':['История входов']}.get(section,[]):
-            el=page.get_by_text(label,exact=True)
+            el=(page.locator('summary').filter(has_text=label) if label=='Снежная дуэль' else page.get_by_text(label,exact=True))
             el.wait_for()
             if section!='Профиль': el.click()
         assert not errors, errors

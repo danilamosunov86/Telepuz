@@ -7,7 +7,7 @@ let client=beta,state=null,tab='inbox',room=1,tokenTimer,clean=()=>{},generation
 const arr=x=>x||[],date=x=>new Date(x).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const node=(tag,cls,...kids)=>{const a=document.createElement(tag);if(cls)a.className=cls;a.append(...kids.filter(k=>k!==false&&k!=null));return a};
 const div=(...a)=>node('div','stack',...a),row=(...a)=>node('div','row',...a),between=(...a)=>node('div','row between',...a),title=t=>node('h1','',t),h=t=>node('h2','',t),b=t=>node('strong','',t),sm=t=>node('small','',t),p=t=>node('p','',t),card=(...a)=>node('section','',...a),tag=t=>node('span','tag',t),item=(...a)=>node('div','item',...a);
-function say(t){const sheet=document.querySelector('.sheet20[open]:last-of-type');if(sheet){let msg=sheet.querySelector('.msg20');if(!msg){msg=sm(t);msg.className='msg20';sheet.prepend(msg)}msg.textContent=t;return}clearTimeout(tokenTimer);toast.textContent=t;tokenTimer=setTimeout(()=>toast.textContent='',4500)}
+function say(t){const sheet=Array.from(document.querySelectorAll('.sheet20[open]')).pop();if(sheet){let msg=sheet.querySelector('.msg20');if(!msg){msg=sm(t);msg.className='msg20';sheet.prepend(msg)}msg.textContent=t;return}clearTimeout(tokenTimer);toast.textContent=t;tokenTimer=setTimeout(()=>toast.textContent='',4500)}
 function btn(t,fn,cls=''){let el=node('button',cls,t);el.type='button';el.onclick=async()=>{if(el.disabled)return;el.disabled=true;try{await fn()}catch(e){say(e.message||'Ошибка')}finally{el.disabled=false}};return el}
 const primary=(t,fn)=>btn(t,fn,'pri'),mini=(t,fn)=>btn(t,fn,'mini');
 function input(t,type='text'){const e=node('input');e.type=type;e.placeholder=t;e.setAttribute('aria-label',t);return e}
@@ -395,7 +395,7 @@ function chats(){
  }requestAnimationFrame(()=>flow.scrollTop=bottom?flow.scrollHeight:old)
  }
  async function update(){
- if(!active||refreshing)return;refreshing=true;try{await refresh(false);if(active&&state){if(state.room!==r.id)draw();else paint()}}finally{refreshing=false}
+ if(!active||refreshing)return;refreshing=true;try{await refresh(false);if(active&&state){if(state.room!==r.id)draw();else{paint();localStorage.setItem(pref19('read'+room),String(state.rooms.find(x=>x.id===room)?.lastId||0))}}}finally{refreshing=false}
  }
  paint();
  const text=input('Сообщение'),send=primary('Отправить',async()=>{if(!text.value.trim())return;if(comp.when.value||comp.ttl.value!=='0'){
