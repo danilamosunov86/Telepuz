@@ -1,0 +1,106 @@
+name: Pixel 5 preview
+on:
+  push:
+    branches: [design21-c36fca3]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Capture Android screens
+        run: |
+          mkdir -p shots
+          capture(){
+            adb exec-out screencap -p > shots/$1.png
+            ls -lh shots/$1.png
+          }
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libxcomposite1 libxcursor1 libxi6 libxrandr2 libxtst6 libxkbcommon0 libasound2t64 libgl1
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          image="system-images;android-35;google_apis;x86_64"
+          sdkmanager "emulator" "platform-tools" "$image"
+          df -h /home
+          emulator -version
+          adb start-server
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd -n telepuz -k "$image" -d pixel_5 -p "$ANDROID_AVD_HOME/telepuz.avd" --force <<< "no"
+          if [[ ! -s "$ANDROID_AVD_HOME/telepuz.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\\npath=%s/telepuz.avd\\ntarget=android-35\\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/telepuz.ini"
+          fi
+          emulator -list-avds
+          dns=$(awk '/^nameserver / && $2 !~ /^127\./ {print $2;exit}' /run/systemd/resolve/resolv.conf /etc/resolv.conf 2>/dev/null || true)
+          emulator -dns-server "${dns:-8.8.8.8,8.8.4.4}" -avd telepuz -no-window -no-audio -no-snapshot -no-boot-anim -gpu software -no-metrics -memory 2048 -partition-size 2048 -camera-back none -camera-front none &
+          pid=$!
+          trap 'adb emu kill || true' EXIT
+          for i in {1..80}; do
+            kill -0 "$pid" || exit 1
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb devices
+          adb shell input keyevent 82
+
+          cd android
+          mkdir -p demo
+          cp ../index.html demo/
+          cat > demo/mock.js <<'MOCK'
+          localStorage.setItem("offer-alerts:demo","1");localStorage.setItem("telepuz-film-0.20.0","1");
+          const previewPeople=[['Аня','Увидимся на катке в шесть?'],['Максим','Фото уже в ленте!'],['София','Давай созвонимся вечером'],['Илья','Спасибо за подарок!'],['Лиза','Отличная идея'],['Артём','До завтра!']].map(([name,preview],i)=>({id:'person'+i,name,preview,username:'friend'+i,premium:i===1,last_seen:new Date().toISOString()}));
+          window.supabase={createClient:()=>({
+          auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{user:{id:'demo'}}}})},
+          rpc:async n=>({data:n==='telepuz_inbox'?previewPeople:n==='telepuz_social20'?{items:[{id:2,uid:'person1',name:'Максим',username:'max',created:new Date().toISOString(),body:'Первый снег! Кто сегодня на каток? ⛸️',likes:12,replies:3,liked:true},{id:1,uid:'person0',name:'Аня',username:'anya',created:new Date(Date.now()-3600000).toISOString(),body:'Привет, Telepuz! 💜',likes:7,replies:2,following:true}]}:null}),
+          from(t){return new Proxy({}, {get:(_,k)=>k==='then'?(resolve=>resolve({data:t==='profiles'?previewPeople:t==='messages'?[{sender:'person0',id:1},{sender:'person0',id:2}]:t==='stories'?[{owner:'person0',id:1},{owner:'person1',id:2}]:[]})):k==='maybeSingle'?async()=>({data:{id:'demo',name:'Данила',username:'demo',bubbles:250,premium:true}}):()=>this.from(t)})}
+          })};
+          setInterval(()=>{if(document.querySelector('#nav button')&&document.querySelector('.inbox20')&&!window.demoReady){window.demoReady=true;setTimeout(()=>document.querySelector('#nav button:nth-child(2)')?.click(),11500);setTimeout(()=>jump20(3)(),20500);setTimeout(()=>{document.body.classList.add('dark');jump20(0)()},28500);setTimeout(()=>jump20(2)(),37500)}},250);
+          MOCK
+          sed -i 's|--version-name 1.0.0|--version-name 1.0.0 -A demo|' build-sdk.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/java/com/telepuz/app/MainActivity.java')
+          key='web.setWebViewClient(new WebViewClient() {'
+          p.write_text(p.read_text().replace(key,key+"""
+              @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                String url=request.getUrl().toString();
+                try {
+                  if(url.equals(Site.HOME)) return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));
+                  if(url.contains("supabase-2.49.4.js")) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open("mock.js"));
+                  if(url.endsWith("IMG_0755.png")) return null;
+                }catch(Exception e){throw new RuntimeException(e);}
+                return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));
+              }
+          """))
+          PY
+          bash build-sdk.sh
+          cd ..
+          adb install out/Telepuz-test.apk
+          adb shell pm grant com.telepuz.app android.permission.POST_NOTIFICATIONS
+          adb shell am start -W -n com.telepuz.app/.MainActivity
+          sleep 7
+          capture chats
+          sleep 10
+          capture feed
+          sleep 9
+          capture profile
+          sleep 8
+          capture dark
+          sleep 9
+          capture calls
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pixel5
+          path: shots
+          retention-days: 1
