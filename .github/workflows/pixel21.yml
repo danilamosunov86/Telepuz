@@ -62,9 +62,9 @@ jobs:
           window.supabase={createClient:()=>({
           auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{user:{id:'demo'}}}})},
           rpc:async n=>({data:n==='telepuz_inbox'?previewPeople:n==='telepuz_social20'?{items:[{id:2,uid:'person1',name:'Максим',username:'max',created:new Date().toISOString(),body:'Первый снег! Кто сегодня на каток? ⛸️',likes:12,replies:3,liked:true},{id:1,uid:'person0',name:'Аня',username:'anya',created:new Date(Date.now()-3600000).toISOString(),body:'Привет, Telepuz! 💜',likes:7,replies:2,following:true}]}:null}),
-          from(t){return new Proxy({}, {get:(_,k)=>k==='then'?(resolve=>resolve({data:t==='profiles'?previewPeople:t==='messages'?[{sender:'person0',id:1},{sender:'person0',id:2}]:t==='stories'?[{owner:'person0',id:1},{owner:'person1',id:2}]:[]})):k==='maybeSingle'?async()=>({data:{id:'demo',name:'Данила',username:'demo',bubbles:250,premium:true}}):()=>this.from(t)})}
+          from(t){return new Proxy({}, {get:(_,k)=>k==='then'?(resolve=>resolve({data:t==='profiles'?previewPeople:t==='messages'?[['person0','Увидимся на катке в шесть?'],['demo','Договорились! Возьму термос с чаем ☕'],['person0','Я как раз собиралась предложить!'],['demo','Как насчёт катка в парке?'],['person0','Привет! Какие планы на вечер?']].map(([sender,body],i)=>({id:5-i,sender,body,recipient:sender==='demo'?'person0':'demo',created_at:new Date(Date.now()-60000*i).toISOString(),read_at:new Date().toISOString()})):t==='stories'?[{owner:'person0',id:1},{owner:'person1',id:2}]:[]})):k==='maybeSingle'?async()=>({data:{id:'demo',name:'Данила',username:'demo',bubbles:250,premium:true}}):()=>this.from(t)})}
           })};
-          setInterval(()=>{if(document.querySelector('#nav button')&&document.querySelector('.inbox20')&&!window.demoReady){window.demoReady=true;setTimeout(()=>document.querySelector('#nav button:nth-child(2)')?.click(),11500);setTimeout(()=>jump20(3)(),20500);setTimeout(()=>{document.body.classList.add('dark');jump20(0)()},28500);setTimeout(()=>jump20(2)(),37500)}},250);
+          setInterval(()=>{if(document.querySelector('#nav button')&&document.querySelector('.inbox20')&&!window.demoReady){window.demoReady=true;setTimeout(()=>document.querySelector('#nav button:nth-child(2)')?.click(),11500);setTimeout(()=>jump20(3)(),20500);setTimeout(()=>{document.body.classList.add('dark');jump20(0)()},28500);setTimeout(()=>jump20(2)(),37500);setTimeout(()=>{document.body.classList.remove('dark');peer=previewPeople[0];chat=0;tab=0;render()},46500)}},250);
           MOCK
           sed -i 's|--version-name 1.0.0|--version-name 1.0.0 -A demo|' build-sdk.sh
           python3 - <<'PY'
@@ -98,6 +98,8 @@ jobs:
           capture dark
           sleep 9
           capture calls
+          sleep 9
+          capture dialog
       - uses: actions/upload-artifact@v4
         if: always()
         with:
