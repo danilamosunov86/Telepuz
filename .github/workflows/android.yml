@@ -23,7 +23,7 @@ jobs:
           capture(){
             adb exec-out screencap -p > shots/$1.png
             echo "SHOT_START_$1"
-            base64 -w 2000 shots/$1.png
+            ls -lh shots/$1.png
             echo "SHOT_END_$1"
           }
           sudo apt-get update -qq
@@ -62,7 +62,7 @@ jobs:
           adb shell am start -W -n com.telepuz.app/.MainActivity
           sleep 5
           capture opening
-          sleep 29
+          sleep 47
           capture login
           adb uninstall com.telepuz.app
           cd android
@@ -76,7 +76,7 @@ jobs:
           rpc:async n=>({data:n==='telepuz_inbox'?previewPeople:n==='telepuz_social20'?{items:[{id:2,uid:'person1',name:'Максим',username:'max',created:new Date().toISOString(),body:'Первый снег! Кто сегодня на каток? ⛸️',likes:12,replies:3,liked:true},{id:1,uid:'person0',name:'Аня',username:'anya',created:new Date(Date.now()-3600000).toISOString(),body:'Привет, Telepuz! 💜',likes:7,replies:2,following:true}]}:null}),
           from(t){return new Proxy({}, {get:(_,k)=>k==='then'?(resolve=>resolve({data:t==='profiles'?previewPeople:t==='messages'?[{sender:'person0',id:1},{sender:'person0',id:2}]:t==='stories'?[{owner:'person0',id:1},{owner:'person1',id:2}]:[]})):k==='maybeSingle'?async()=>({data:{id:'demo',name:'Данила',username:'demo',premium:true}}):()=>this.from(t)})}
           })};
-          setInterval(()=>{if(document.querySelector('#nav button')&&document.querySelector('.inbox20')&&!window.demoReady){window.demoReady=true;setTimeout(()=>document.querySelector('#nav button:nth-child(2)')?.click(),11500)}},250);
+          setInterval(()=>{if(document.querySelector('#nav button')&&document.querySelector('.inbox20')&&!window.demoReady){window.demoReady=true;setTimeout(()=>{[...document.querySelectorAll("button")].find(b=>b.textContent==="Позже")?.click();document.querySelector(".inbox20")?.scrollIntoView({block:"start"});},2300);setTimeout(()=>document.querySelector('#nav button:nth-child(2)')?.click(),11500)}},250);
           MOCK
           sed -i 's|--version-name 1.0.0|--version-name 1.0.0 -A demo|' build-sdk.sh
           python3 - <<'PY'
@@ -104,6 +104,9 @@ jobs:
           capture chats
           sleep 10
           capture feed
+          adb shell input tap 960 2140
+          sleep 3
+          capture profile
       - uses: actions/upload-artifact@v4
         if: always()
         with:
