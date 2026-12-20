@@ -2,12 +2,11 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 url = 'https://telepuz.test/Telepuz/'
-html = Path('index.html').read_text()
-sdk = Path('vendor/supabase-2.49.4.js').read_text()
+from shutil import which
 
 with sync_playwright() as pw:
     # Isolated Beta UI, no network or production sessions.
-    browser = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'])
+    browser = pw.chromium.launch(executable_path=which('google-chrome') or which('chromium'), args=['--no-sandbox','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'])
     calls19={}
     signals19=[]
     page = browser.new_page(viewport={'width':360,'height':760})
@@ -81,6 +80,7 @@ with sync_playwright() as pw:
     page.locator('dialog').get_by_text('Отправить').click()
     page.get_by_text('Отлично!',exact=True).wait_for()
     page.locator('dialog').get_by_text('Закрыть').click()
+    page.wait_for_function("() => !document.querySelector('#toast').textContent", timeout=6500)
     print('Social Beta passed')
     for section in ['Обзор','Лента','Звонки','Профиль','Чаты','Игры','Магазин','Зима','Premium','Защита','Админ-панель']:
         go20(section)
