@@ -356,7 +356,7 @@ with sync_playwright() as pw:
       }
       api.rpc=(name,p)=>name==='winter'?{abortSignal:()=>mockWinter(name,p)}:rpc(name,p);
     }""")
-    w.evaluate("""()=>{const old=api.rpc;window.wall=[];api.rpc=async(n,p)=>{if(n!=='telepuz_social20')return old(n,p);if(p.op==='post')wall.push({uid:me.id,body:p.a.body,created:new Date(),id:1,likes:0,replies:0,name:'Test'});return {data:{items:wall}}}}""")
+    w.evaluate("""()=>{const old=api.rpc;window.wall=[];api.rpc=(n,p)=>{if(n!=='telepuz_social20')return old(n,p);if(p.op==='post')wall.push({uid:me.id,body:p.a.body,created:new Date(),id:1,likes:0,replies:0,name:'Test'});return {data:{items:wall}}}}""")
     w.locator('#nav').get_by_role('button',name='Лента',exact=True).click()
     w.get_by_placeholder('Что нового?').fill('Новая запись 20')
     w.get_by_role('button',name='Опубликовать',exact=True).click()
