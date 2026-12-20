@@ -3,6 +3,7 @@ from playwright.sync_api import sync_playwright
 
 url = 'https://telepuz.test/Telepuz/'
 html = Path('index.html').read_text()
+assert '<div id="splash" role="status" aria-live="polite">' in html
 sdk = Path('vendor/supabase-2.49.4.js').read_text()
 
 with sync_playwright() as pw:
