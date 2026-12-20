@@ -1669,7 +1669,7 @@ async function openStory(id){let d=check(await api.from('stories').select('id,ow
 async function storyBar(){let bar=el('div','','glass pad storybar');let add=el('label','＋ Добавить историю','story-add'),f=document.createElement('input'),status=el('span','','muted');f.type='file';f.accept='image/*,video/mp4,video/quicktime,video/webm';f.id='story-file';add.htmlFor=f.id;f.onclick=ev=>{if(!me.premium){ev.preventDefault();alert('Истории доступны только с Premium')}};f.onchange=async()=>{if(!f.files[0])return;f.disabled=true;status.textContent='Публикация…';try{let file=f.files[0];if(file.type.startsWith('video/')||/\.(mp4|mov|webm)$/i.test(file.name)){if(file.size>10485760)throw Error('Видео должно быть не больше 10 МБ');let ext=/\.mov$/i.test(file.name)?'mov':/\.webm$/i.test(file.name)?'webm':'mp4';let path=me.id+'/'+crypto.randomUUID()+'.'+ext;check(await api.storage.from('story-videos').upload(path,file,{contentType:ext==='mov'?'video/quicktime':ext==='webm'?'video/webm':'video/mp4'}));check(await api.from('stories').insert({owner:me.id,video_path:path}));}else{let photo=await encodePhoto(file,720,500000);check(await api.from('stories').insert({owner:me.id,photo}));}await render();alert('История опубликована!')}catch(e){status.textContent='Ошибка: '+(e.message||e)}finally{f.disabled=false;f.value=''}};bar.append(add,f,status);let data=check(await api.from('stories').select('id,owner,created_at').order('created_at',{ascending:false}).limit(50));if(data.length){let users=check(await api.from('profiles').select('id,name,username,avatar,premium,admin,last_seen,banned,moderator,support,head_admin').in('id',[...new Set(data.map(x=>x.owner))]));for(let st of data){let u=users.find(x=>x.id===st.owner);if(!u)continue;let b=button('',run(()=>openStory(st.id)));b.append(avatar(u,false),el('span',u.name));bar.append(b)}}return bar}
 let stopWinterFilm=null;
 function winterFilm(manual=false,current=!manual){
- const key=current?'telepuz-film-0.19.0':'telepuz-film-0.17.0';
+ const key=!manual?'telepuz-film-0.20.0':current?'telepuz-film-0.19.0':'telepuz-film-0.17.0';
  if(stopWinterFilm||activeCall||recovering||(!manual&&(me?.banned||peer||document.hidden||$('app-update')||location.hash)))return;
  try{if(!manual&&localStorage.getItem(key))return}catch{if(!manual)return}
  const box=el('dialog'),film=document.createElement('video'),bar=el('div'),sound=button('Выключить звук',toggle),close=button('Закрыть через 5 с',finish);
@@ -1709,7 +1709,7 @@ function winterFilm(manual=false,current=!manual){
  film.ontimeupdate=progress;film.onerror=film.onended=finish;film.onwaiting=timeout;
  document.addEventListener('visibilitychange',visibility);
  document.addEventListener('pointerdown',cancelPending,true);document.addEventListener('keydown',cancelPending,true);
- stopWinterFilm=finish;timeout();film.src=current?'./Telepuz-0.19.0.mp4':'./winter-017.mp4';
+ stopWinterFilm=finish;timeout();film.src=!manual?'./Telepuz-0.20.0.mp4':current?'./Telepuz-0.19.0.mp4':'./winter-017.mp4';
  film.play().catch(()=>{if(done)return;film.muted=true;sound.textContent='Включить звук';film.play().catch(finish)})
 }
 

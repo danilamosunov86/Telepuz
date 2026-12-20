@@ -42,7 +42,7 @@ with sync_playwright() as pw:
     movie.route('**/*',lambda r:r.abort())
     movie.route(url,lambda r:r.fulfill(status=200,content_type='text/html',body=html))
     movie.route(url+'vendor/supabase-2.49.4.js',lambda r:r.fulfill(content_type='application/javascript',body=sdk))
-    movie.route(url+'Telepuz-0.19.0.mp4',lambda r:r.fulfill(content_type='video/mp4',path='Telepuz-0.19.0.mp4'))
+    movie.route(url+'Telepuz-0.20.0.mp4',lambda r:r.fulfill(content_type='video/mp4',path='Telepuz-0.20.0.mp4'))
     movie.goto(url)
     overlay=movie.locator('#winter-film')
     overlay.wait_for(state='visible')
