@@ -474,8 +474,27 @@ with sync_playwright() as pw:
         r.abort()
     page.route('**/*',preview)
     page.goto(url+'beta/')
-    for section in ['Обзор','Профиль','Чаты','Игры','Магазин','Зима','Premium','Защита','Админ-панель']:
-        page.locator('nav').get_by_role('button',name=section,exact=True).click()
+    def go20(section):
+        if section in ['Чаты','Лента','Звонки','Игры','Профиль']:
+            page.locator('nav').get_by_role('button',name=section,exact=True).click()
+        else:
+            page.get_by_role('button',name='Меню',exact=True).click()
+            page.locator('dialog').get_by_role('button',name=section,exact=True).click()
+    page.locator('.chat20').first.wait_for()
+    assert page.locator('nav button').count()==5
+    page.get_by_text('Личные',exact=True).click()
+    assert not page.locator('.chat20').count()
+    page.get_by_text('Все',exact=True).click()
+    page.locator('.add20').click()
+    page.locator('dialog').get_by_text('Закрыть').click()
+    for section in ['Обзор','Лента','Звонки','Профиль','Чаты','Игры','Магазин','Зима','Premium','Защита','Админ-панель']:
+        go20(section)
+        if section=='Лента':
+            page.locator('.composer20').click()
+            page.locator('dialog').get_by_text('Закрыть').click()
+            page.locator('main section').first.wait_for()
+        if section=='Профиль': page.get_by_text('Изменить профиль',exact=True).click()
+        if section=='Чаты': page.locator('.chat20').first.click()
         for label in {'Профиль':['Сохранить профиль'],'Чаты':['Звонок в беседе','Создать анонимный опрос','Таймер и отложенная отправка'],'Игры':['Зимняя рыбалка','Снежная дуэль'],'Магазин':['Выставить подарок'],'Зима':['Тайный Санта','Моя ёлка'],'Защита':['История входов']}.get(section,[]):
             el=page.get_by_text(label,exact=True)
             el.wait_for()
@@ -496,7 +515,7 @@ with sync_playwright() as pw:
         assert not page.locator('#toast').inner_text(), name
     for role in ['mod','tester']:
         page.reload()
-        page.locator('nav').get_by_role('button',name='Админ-панель' if role=='mod' else 'Обращения',exact=True).click()
+        go20('Админ-панель' if role=='mod' else 'Обращения')
         assert not button('Начислить').count() and not button('Сохранить права').count()
         assert not button('Журнал').count() and not button('Промокоды').count()
         if role=='mod':
@@ -505,7 +524,7 @@ with sync_playwright() as pw:
             button('Отправить жалобу').wait_for()
             assert not page.get_by_text('Админ-панель',exact=True).count()
     assert not errors, errors
-    page.locator('nav').get_by_role('button',name='Обзор',exact=True).click()
+    go20('Обзор')
     sample=page.screenshot()
     button('Изменить фото').click()
     page.locator('dialog input[type=file]').set_input_files({'name':'test.png','mimeType':'image/png','buffer':sample})
@@ -515,6 +534,7 @@ with sync_playwright() as pw:
     page.locator('.photoButton img').wait_for()
     assert photos['rev'].startswith('/9j/') and len(photos['rev'])<=65536
     page.reload()
+    go20('Профиль')
     page.locator('.photoButton img').wait_for()
     page.locator('.photoButton').click()
     page.once('dialog',lambda dialog:dialog.accept())
@@ -532,6 +552,7 @@ with sync_playwright() as pw:
     audioPeer.goto(url+'beta/')
     for peer in [page,other,audioPeer]:
         peer.locator('nav').get_by_role('button',name='Чаты',exact=True).click()
+        peer.locator('.chat20').first.click()
         peer.get_by_text('Звонок в беседе',exact=True).click()
         peer.get_by_role('button',name=('Голосовая комната' if peer==audioPeer else 'Видеозвонок'),exact=True).click()
         peer.locator('.peers19 video').first.wait_for(timeout=9000)

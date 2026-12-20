@@ -3,11 +3,11 @@ const app=document.querySelector('#app'),toast=document.querySelector('#toast');
 const authBase='https://wtphdkargxwapqhiktxt.supabase.co',publicKey='sb_publishable_1fnr1WIn5_ttDYuPDq0Iiw_Kfi-IGz1';
 const authClient=(key)=>supabase.createClient(authBase,publicKey,{auth:{storageKey:key,detectSessionInUrl:false,autoRefreshToken:false}});
 const beta=authClient('tp-beta18-session');let mainClient;
-let client=beta,state=null,tab='home',room=1,tokenTimer,clean=()=>{},generation=0,stopped=false,pending=false,refreshing=false;
+let client=beta,state=null,tab='inbox',room=1,tokenTimer,clean=()=>{},generation=0,stopped=false,pending=false,refreshing=false;
 const arr=x=>x||[],date=x=>new Date(x).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const node=(tag,cls,...kids)=>{const a=document.createElement(tag);if(cls)a.className=cls;a.append(...kids.filter(k=>k!==false&&k!=null));return a};
 const div=(...a)=>node('div','stack',...a),row=(...a)=>node('div','row',...a),between=(...a)=>node('div','row between',...a),title=t=>node('h1','',t),h=t=>node('h2','',t),b=t=>node('strong','',t),sm=t=>node('small','',t),p=t=>node('p','',t),card=(...a)=>node('section','',...a),tag=t=>node('span','tag',t),item=(...a)=>node('div','item',...a);
-function say(t){clearTimeout(tokenTimer);toast.textContent=t;tokenTimer=setTimeout(()=>toast.textContent='',4500)}
+function say(t){const sheet=document.querySelector('.sheet20[open]:last-of-type');if(sheet){let msg=sheet.querySelector('.msg20');if(!msg){msg=sm(t);msg.className='msg20';sheet.prepend(msg)}msg.textContent=t;return}clearTimeout(tokenTimer);toast.textContent=t;tokenTimer=setTimeout(()=>toast.textContent='',4500)}
 function btn(t,fn,cls=''){let el=node('button',cls,t);el.type='button';el.onclick=async()=>{if(el.disabled)return;el.disabled=true;try{await fn()}catch(e){say(e.message||'Ошибка')}finally{el.disabled=false}};return el}
 const primary=(t,fn)=>btn(t,fn,'pri'),mini=(t,fn)=>btn(t,fn,'mini');
 function input(t,type='text'){const e=node('input');e.type=type;e.placeholder=t;e.setAttribute('aria-label',t);return e}
@@ -16,10 +16,10 @@ function checkbox(t,checked){const e=input(t,'checkbox');e.checked=!!checked;ret
 const icons={profile:'M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M4 21a8 7 0 0 1 16 0z',home:'M3 10L12 3l9 7v11h-7v-7h-4v7H3z',premium:'M3 6l5 5 4-7 4 7 5-5-2 12H5zM6 21h12',race:'M3 18l6-12 4 7 3-5 5 10zM3 21h18',shop:'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C-1 8 8-3 12 9C25 8 16-3 12 9',chat:'M20 15a9 9 0 1 0-15 3l-2 4 6-2a9 9 0 0 0 11-5M8 11h8M8 14h5',admin:'M12 2l9 4v5q-1 7-9 11Q4 18 3 11V6zM8 11l3 3 5-6',safe:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',event:'M12 2v20M3 7l18 10M3 17L21 7M9 4l3 3 3-3M9 20l3-3 3 3'};
 function icon(key){const v=document.createElementNS('http://www.w3.org/2000/svg','svg');v.setAttribute('width',23);v.setAttribute('height',23);v.setAttribute('viewBox','0 0 24 24');v.innerHTML='<path d="'+icons[key]+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';return v}
 const pages={home:['Обзор','Новости и уведомления',home],profile:['Профиль','Витрина и оформление',profiles19],chat:['Чаты','Беседы и каналы',chats],race:['Игры','Снежная гонка и турнир',games],shop:['Магазин','Аукционы и обмен',shop],event:['Зима','Календарь и задания',winter],premium:['Premium','Цвета, эмодзи и подарки',premium],safe:['Защита','Устройства и вход',security],admin:['Команда','Жалобы и управление',admin]};
-function logo(){const img=node('img');img.src='../IMG_0755.png';img.alt='';return node('div','brand',img,'Telepuz',tag('BETA · 0.19.0'))}
-function leave(){generation++;document.querySelector('#popPhoto')?.close();clean();clean=()=>{};document.querySelector('#pop')?.remove();app.replaceChildren()}
-function entrance(message=''){
- leave();photos.clear();state=null;pane=selected=query='';filter='all';tab='home';document.body.className='';const mail=input('Электронная почта','email'),pw=input('Пароль','password');mail.autocomplete='email';pw.autocomplete='current-password';
+function logo(){const img=node('img');img.src='../IMG_0755.png';img.alt='';return node('div','brand',img,'Telepuz',tag('BETA · 0.20.0'))}
+function leave(){document.querySelectorAll(".sheet20").forEach(d=>d.close());generation++;document.querySelector('#popPhoto')?.close();clean();clean=()=>{};document.querySelector('#pop')?.remove();app.replaceChildren()}
+function entrance(message=''){selected20=null;filter20='all';linked20=null;
+ leave();photos.clear();state=null;pane=selected=query='';filter='all';tab='inbox';document.body.className='';const mail=input('Электронная почта','email'),pw=input('Пароль','password');mail.autocomplete='email';pw.autocomplete='current-password';
  const back=node('a','','Основной Telepuz ↗');back.href='../';
  const login=primary('Войти в Beta',async()=>{
  if(!pw.value||!mail.checkValidity()||!mail.value.trim())return say('Укажите почту и пароль Telepuz');
@@ -56,10 +56,10 @@ async function refresh(render=true){
 }
 async function act(cmd,args={},notice='Готово'){
  if(pending)return;pending=true;
- try{const r=await rpc(cmd,{...args,nonce:crypto.randomUUID()});if(r.room)room=r.room;await refresh();say(r.notice||notice)}
+ try{const r=await rpc(cmd,{...args,nonce:crypto.randomUUID()});if(r.room){room=r.room;if(cmd==='room')tab='chat'}await refresh();say(r.notice||notice)}
  finally{pending=false}
 }
-function move(name){tab=name;draw();scrollTo(0,0)}
+function move(name){if(name==='profile'&&tab==='edit')selected20=null;tab=name;draw();scrollTo(0,0)}
 const who=id=>state.people.find(x=>x.id===id)||{name:'Бывший участник',nick:'—'},nickname=id=>'@'+who(id).nick;
 const members=(self=true)=>state.people.filter(x=>x.active&&(self||x.id!==state.id)).sort((x,y)=>Number(y.id===state.id)-Number(x.id===state.id)).map(x=>[x.id,'@'+x.nick+(x.id===state.id?' · вы':'')]);
 const photos=new Map(),fetching=new Set();
@@ -158,10 +158,9 @@ function draw(){
  leave();const my=who(state.id);
  pages.admin[0]=staff()?'Админ-панель':'Обращения';
  pages.admin[1]=staff()?'Управление Beta':'Подать жалобу';document.body.className=state.vip?my.theme:'night';
- const nav=node('nav');for(const [key,[name]] of Object.entries(pages)){const z=btn(name,()=>move(key),key===tab?'on':'');z.prepend(icon(key));nav.append(z);if(key===tab)requestAnimationFrame(()=>nav.scrollLeft=Math.max(0,z.offsetLeft-nav.clientWidth/2))}
- let main=node('main');app.append(node('header','',logo(),row(staff()&&btn('Админ-панель',()=>move('admin'),'adminLink'),mini(state.snow+' ❄',()=>move('shop')),mini(state.stars+' ☆',()=>move('premium')))),nav,main);
+ const main=shell20();
  const content=pages[tab][2]();
- if(tab==='race')content.children[0].after(challenges19());
+ if(tab==='race')gallery20(content);
  if(tab==='shop')content.children[0].after(market19());
  if(tab==='safe')content.children[0].after(privacy19());
  if(tab==='event'&&state.holiday)content.children[0].after(festival19());
@@ -171,7 +170,7 @@ function draw(){
   content.append(anim)
  }
  document.body.classList.toggle('live19',localStorage.getItem(pref19('live'))!=='off');
- main.append(content,sm('Beta 0.19.0 · Отдельные данные и тестовая валюта. Реальных списаний нет.'));
+ main.append(content,sm('Beta 0.20.0 · Отдельные данные и тестовая валюта. Реальных списаний нет.'));
 }
 function home(){
  const list=node('div','grid');
@@ -272,7 +271,7 @@ function admin(){
  if(can('codes'))tabs['Промокоды']=codes;
  if(can('audit'))tabs['Журнал']=audit;
  if(!Object.hasOwn(tabs,pane))pane=Object.keys(tabs)[0];
- const head=node('section','control',between(tag(state.boss?'СОЗДАТЕЛЬ':'КОМАНДА'),mini('Обновить',()=>refresh())),title('Админ-панель'),sm('Только Telepuz Beta · 0.19.0'));
+ const head=node('section','control',between(tag(state.boss?'СОЗДАТЕЛЬ':'КОМАНДА'),mini('Обновить',()=>refresh())),title('Админ-панель'),sm('Только Telepuz Beta · 0.20.0'));
  const metrics=row();
  function metric(n,label,key){const x=btn(node('strong','num',n),()=>open(key),'stat');x.append(sm(label));metrics.append(x)}
  if(tabs['Участники'])metric(active.length,'С доступом','Участники');
@@ -364,7 +363,8 @@ function admin(){
  }
 }
 function chats(){
- const r=state.rooms.find(v=>v.id===room),rooms=choose('Чат',state.rooms.map(x=>[x.id,(x.kind==='channel'?'◉ ':'# ')+x.title]));rooms.value=room;rooms.onchange=()=>{room=+rooms.value;refresh()};
+ localStorage.setItem(pref19('read'+room),String(state.rooms.find(x=>x.id===room)?.lastId||0));
+ const r=state.rooms.find(v=>v.id===room),rooms=choose('Чат',state.rooms.map(x=>[x.id,(x.kind==='channel'?'◉ ':'# ')+roomName20(x)]));rooms.value=room;rooms.onchange=()=>{room=+rooms.value;refresh()};
  const newroom=node('details','',node('summary','','Создать беседу или канал')),name=input('Название'),kind=choose('Формат',[['group','Группа'],['channel','Канал · пишет только автор']]),closed=checkbox('Только выбранные участники',false);
  const users=members(false).map(([v,n])=>[v,checkbox(n,false)]);
  newroom.append(div(name,kind,closed,...users.map(x=>x[1]),primary('Создать',()=>act('room',{text:name.value,kind:kind.value,privacy:closed.firstChild.checked?'closed':'open',members:users.filter(x=>x[1].firstChild.checked).map(x=>x[0])}))));
@@ -422,7 +422,7 @@ function chats(){
  const comp=compose19(text,send);controls();if(r.kind!=='channel'||r.owner===state.id)box.append(row(text,send),comp.box,record);else box.append(sm('Публиковать может только автор канала.'));
  clock=setInterval(()=>{if(!document.hidden&&!flow.querySelector('details[open],video,audio'))update()},6500);
  clean=()=>{call.stop();active=false;clearInterval(clock);if(rec?.state==='recording')rec.stop();release()};
- return div(title('Чаты'),box)
+ return div(box)
 }
 async function credential(enroll){
  if(!window.PublicKeyCredential||!PublicKeyCredential.parseRequestOptionsFromJSON)throw Error('Для ключа доступа нужен современный браузер');
@@ -453,6 +453,7 @@ function security(){
  return div(title('Безопасность'),sm('Эти настройки защищают только Beta. Входы и сеансы основного сайта не меняются.'),card(h('PIN и ключ устройства'),state.pin&&old,pin,btn('Установить PIN',()=>/^\d{6}$/.test(pin.value)?act('pin',{old:old.value,text:pin.value}):say('Введите 6 цифр')),state.pin&&btn('Снять PIN и ключ',()=>act('pin',{old:old.value})),sm('После установки PIN можно добавить ключ доступа. Способ проверки выбирает устройство — лицо, отпечаток или код экрана.'),state.pin&&(state.bio?btn('Удалить ключ',()=>act('bio_off')):btn('Добавить ключ устройства',async()=>act('save_key',{response:await credential(true)}))),(state.pin||state.otp)&&primary('Заблокировать Beta',()=>rpc('lock'))),card(h('Код при входе'),otp),list,btn('Выйти из Beta',logout,'danger'))
 }
 async function openBeta(){
+ const deep=location.hash.match(/^#post-(\d+)$/);if(deep){tab='feed';linked20=Number(deep[1]);history.replaceState(null,'',location.pathname+location.search)}
  try{await rpc('lock');await refresh(true)}catch(e){if(!app.querySelector('.login'))entrance('Повторите вход.');say(e.message)}
 }
 async function boot(){
@@ -662,5 +663,205 @@ function theme19(){
  return pick
 }
 
+Object.assign(icons,{
+ feed:'M3 4h18v16H3zM7 8h4v4H7zM14 8h3m-3 4h3M7 16h10',
+ calls:'M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4Q6 23 3 6Z',
+ race:'M7 6h10c5 0 7 17 2 13l-4-4H9l-4 4C0 23 2 6 7 6ZM6 11h4m-2-2v4m7-3h.3m2 2h.3',
+ profile:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
+ menu:'M4 6h16M4 12h16M4 18h16',write:'M13 5H4v15h15v-9M9 15l4-1 9-9-3-3-9 9Z',
+ heart:'M12 21C-8 8 7-2 12 7c5-9 20 1 0 14Z',save:'M6 3h12v18l-6-4-6 4Z',
+ share:'M8 11l9-5M8 13l9 5M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ bell:'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 3 4 0'
+});
+const dock20=['inbox','feed','calls','race','profile'];
+Object.assign(pages,{inbox:['Чаты','',inbox20],feed:['Лента','',feed20],calls:['Звонки','',calls20],profile:['Профиль','',profile20],edit:['Настройки профиля','',profiles19],people:['Участники','',people20]});
+let selected20=null,filter20='all',linked20=null;
+const social=(kind,args={})=>rpc('social20',{kind,...args});
+function tool20(key,label,fn,count){
+ const z=btn(icon(key),fn,'tool20');z.setAttribute('aria-label',label);z.title=label;if(count!=null)z.append(String(count));return z
+}
+function pop20(label,...kids){
+ const d=node('dialog','sheet20',between(h(label),mini('Закрыть',()=>d.close())),...kids);
+ d.onclose=()=>d.remove();document.body.append(d);d.showModal();return d
+}
+function menu20(){
+ const box=div();const d=pop20('Telepuz · Beta 0.20.0',box);
+ for(const key of ['home','people','shop','event','premium','safe','admin']){
+  box.append(btn(row(icon(key==='people'?'profile':key),pages[key][0]),()=>{d.close();move(key)}))
+ }
+}
+function shell20(){
+ const bar=node('nav');bar.setAttribute('aria-label','Разделы');
+ for(const k of dock20){
+  const active=k===tab||(tab==='chat'&&k==='inbox')||(tab==='edit'&&k==='profile');
+  const z=btn(pages[k][0],()=>{selected20=null;linked20=null;move(k)},active?'on':'');
+  if(active)z.setAttribute('aria-current','page');z.prepend(icon(k==='inbox'?'chat':k));bar.append(z)
+ }
+ const tools=row();
+ if(tab==='feed')tools.append(tool20('bell','События',()=>move('home')));
+ if(tab==='inbox')tools.append(tool20('write','Новый чат',new20));
+ tools.append(tool20('menu','Меню',menu20));
+ const brand=title(tab==='inbox'?'Telepuz':pages[tab][0]);
+ if(tab==='inbox'){const logo=node('img');logo.src='../IMG_0755.png';logo.alt='';brand.prepend(logo)}
+ const header=node('header','',brand,tools);
+ if(!dock20.includes(tab))header.prepend(mini('‹ Назад',()=>move(tab==='edit'?'profile':'inbox')));
+ const main=node('main');app.append(header,bar,main);return main
+}
+function profileOf(id){selected20=id;move('profile')}
+function name20(id){return who(id).name||nickname(id)}
+function people20(){
+ const q=input('Поиск по имени или нику'),list=card();
+ const paint=()=>{
+  list.replaceChildren();
+  for(const [id,n] of members())if((name20(id)+n).toLowerCase().includes(q.value.toLowerCase()))list.append(btn(row(portrait(id),name20(id),sm(n)),()=>profileOf(id)));
+  if(!list.childElementCount)list.append(sm('Никого не нашли'))
+ };q.oninput=paint;paint();return div(q,list)
+}
+async function openRoom20(id,call=false){
+ const gen=generation,next=await rpc('state',{room:id});if(gen!==generation)return;
+ state=next;room=next.room;move('chat');
+ if(call){const f=document.querySelector('main details.fold19');if(f){f.open=true;f.scrollIntoView({block:'center'})}}
+}
+async function dm20(target){const r=await social('dm',{target});await openRoom20(r.room)}
+function new20(){
+ const people=members(false),pick=choose('Собеседник',people);
+ const d=pop20('Новый чат',people.length?div(pick,primary('Написать лично',()=>dm20(pick.value))):sm('Личный чат станет доступен, когда в Beta войдёт второй участник.'),
+ btn('Создать беседу или канал',async()=>{await openRoom20(1);const form=document.querySelector('main details:not(.fold19)');if(form){form.open=true;form.querySelector('input')?.focus()}}))
+}
+function roomName20(r){return r.kind==='direct'?name20(arr(r.members).find(x=>x!==state.id)):r.title}
+function inbox20(){
+ const q=input('Поиск','search'),stories=node('div','stories20'),tabs=row(),list=card();list.className='rooms20';tabs.className='tabs20';
+ const mine=arr(state.stories).filter(s=>s.author===state.id);
+ const add=btn(div(portrait(state.id),sm('Моя')),()=>compose20(true),'story20 add20');stories.append(add);
+ for(const id of new Set(arr(state.stories).map(x=>x.author)))stories.append(btn(div(portrait(id),sm(id===state.id?'Смотреть':name20(id).split(' ')[0])),()=>story20(id),'story20'));
+ if(!mine.length&&!arr(state.stories).length)stories.append(sm('Поделитесь первой историей на 24 часа'));
+ let folder=0;
+ function paint(){
+  list.replaceChildren();[...tabs.children].forEach((el,i)=>el.classList.toggle('on',i===folder));
+  for(const r of state.rooms){
+   const f=r.kind==='channel'?3:r.kind==='direct'?1:2;
+   if((folder&&folder!==f)||!(roomName20(r)+' '+(r.preview||'')).toLowerCase().includes(q.value.trim().toLowerCase()))continue;
+   const face=f===1?portrait(r.members.find(x=>x!==state.id)):node('span','avatar group20',icon(f===3?'feed':'chat'));
+   const stamp=div(r.stamp&&sm(date(r.stamp).slice(-5)));
+   if(r.sender&&r.sender!==state.id&&localStorage.getItem(pref19('read'+r.id))!==String(r.lastId))stamp.append(node('span','dot20','Новое'));
+   const z=btn(row(face,div(b(roomName20(r)),sm((f===2&&r.sender?name20(r.sender)+': ':'')+(r.preview||'Начните общение'))),stamp),()=>openRoom20(r.id),'chat20');list.append(z)
+  }
+  if(!list.childElementCount)list.append(div(sm(q.value?'Совпадений нет':'Здесь пока нет чатов'),btn('Новый чат',new20)))
+ }
+ ;['Все','Личные','Группы','Каналы'].forEach((t,i)=>tabs.append(btn(t,()=>{folder=i;paint()})));
+ q.oninput=paint;paint();let sig=JSON.stringify(state.rooms),busy=false;
+ const tick=setInterval(async()=>{if(document.hidden||busy||document.querySelector('dialog'))return;busy=true;try{const old=JSON.stringify(state.stories);await refresh(false);if(!list.isConnected)return;if(old!==JSON.stringify(state.stories)&&!q.value&&!folder)draw();else if(sig!==JSON.stringify(state.rooms)){sig=JSON.stringify(state.rooms);paint()}}finally{busy=false}},12000);clean=()=>clearInterval(tick);
+ return div(q,stories,tabs,list)
+}
+function calls20(){
+ const box=card(h('Позвонить в беседе'),sm('Откройте комнату и выберите голосовой или видеозвонок.'));
+ for(const r of state.rooms.filter(v=>v.kind!=='channel'))box.append(btn(row(icon('calls'),roomName20(r)),()=>openRoom20(r.id,true)));
+ return box
+}
+function img20(photo){const img=node('img','snap20');img.src='data:image/jpeg;base64,'+photo;img.alt='Фотография';img.loading='lazy';return img}
+function compose20(story=false){
+ const file=input('Фотография','file'),body=node('textarea'),preview=div(),nonce=crypto.randomUUID();
+ file.accept='image/*';body.placeholder=story?'Подпись к истории':'Что нового?';body.maxLength=1800;
+ let photo=null,seq=0;
+ const send=primary('Опубликовать',async()=>{
+  if(!body.value.trim()&&!photo)return say('Напишите текст или добавьте фотографию');
+  await social('write',{text:body.value,photo,story,nonce});d.close();filter20='all';linked20=null;await refresh();say('Опубликовано')
+ });
+ file.onchange=async()=>{
+  const id=++seq;photo=null;preview.replaceChildren();const f=file.files[0];if(!f)return;
+  send.disabled=true;const pic=new Image(),url=URL.createObjectURL(f);
+  try{
+   pic.src=url;await pic.decode();if(id!==seq)return;
+   for(const size of [1280,960,720,480]){
+    const c=node('canvas'),s=Math.min(1,size/Math.max(pic.width,pic.height));c.width=Math.max(1,pic.width*s);c.height=Math.max(1,pic.height*s);c.getContext('2d').drawImage(pic,0,0,c.width,c.height);
+    const v=c.toDataURL('image/jpeg',.81).split(',')[1];if(v.length<=360000){photo=v;break}
+   }
+   if(!photo)throw Error();preview.append(img20(photo))
+  }catch{file.value='';preview.append(sm('Не удалось открыть фото. Выберите другой файл.'))}finally{URL.revokeObjectURL(url);if(seq===id)send.disabled=false}
+ };
+ const d=pop20(story?'Новая история':'Новая запись',sm('Увидят участники Beta'+(story?' в течение 24 часов.':'.')),body,file,preview,send)
+}
+async function story20(id){
+ const data=await social('feed',{target:id,story:true}),items=arr(data.items);if(!items.length)return say('История уже недоступна');
+ let i=0;const box=div(),d=pop20(name20(id),box);
+ function paint(){
+  const x=items[i];box.replaceChildren(div(sm(date(x.ts)),x.photo&&img20(x.photo),p(x.body),between(sm((i+1)+' / '+items.length),btn('Далее',()=>{if(++i===items.length)d.close();else paint()})),(state.id===id||staffMod20())&&btn('Удалить историю',async()=>{if(confirm('Удалить историю?')){await social('delete',{id:x.id});d.close();await refresh()}})))
+ }paint()
+}
+const staffMod20=()=>state.boss||arr(state.rights).includes('moderate');
+async function comments20(x,amount){
+ const list=div(),field=input('Ваш комментарий');field.maxLength=600;
+ const load=async()=>{
+  const data=await social('comments',{id:x.id});list.replaceChildren();
+  for(const c of arr(data.items))list.append(item(b(name20(c.author)),p(c.body),(c.author===state.id||x.author===state.id||staffMod20())&&mini('Удалить',async()=>{await social('remove',{id:x.id,comment:c.id});x.replies--;amount();await load()})));
+  if(!list.childElementCount)list.append(sm('Станьте первым комментатором'))
+ };
+ const send=primary('Отправить',async()=>{if(!field.value.trim())return;await social('comment',{id:x.id,text:field.value});field.value='';x.replies++;amount();await load()});
+ await load();pop20('Комментарии',list,field,send)
+}
+function post20(x){
+ const box=card();box.className='post20';
+ const head=between(btn(row(portrait(x.author),div(b(name20(x.author)),sm(date(x.ts)))),()=>profileOf(x.author),'plain20'));
+ if(x.author===state.id||staffMod20())head.append(mini('Удалить',async()=>{if(confirm('Удалить запись?')){await social('delete',{id:x.id});linked20=null;await refresh()}}));
+ const controls=between();
+ function actions(){
+  const toggle=async(kind,key)=>{
+   await social(kind,{id:x.id,on:!x[key]});x[key]=!x[key];if(kind==='like')x.likes+=x[key]?1:-1;actions()
+  };
+  const like=tool20('heart','Нравится',()=>toggle('like','liked'),x.likes),save=tool20('save','Сохранить',()=>toggle('save','saved'));
+  like.classList.toggle('filled',x.liked);save.classList.toggle('filled',x.saved);
+  controls.replaceChildren(like,tool20('chat','Комментарии',()=>comments20(x,actions),x.replies),tool20('share','Поделиться',async()=>{
+   const url=new URL(location.href);url.hash='post-'+x.id;
+   if(navigator.share){try{await navigator.share({url:url.href})}catch(e){if(e.name!=='AbortError')throw e}}
+   else{await navigator.clipboard.writeText(url.href);say('Ссылка скопирована')}
+  }),save)
+ }
+ actions();box.append(head);if(x.body)box.append(p(x.body));if(x.photo)box.append(img20(x.photo));box.append(controls);return box
+}
+function stream20(opts){
+ const box=div(),more=btn('Показать ещё',load);let before=null;
+ async function load(){
+  const data=await social('feed',{...opts,before});if(!box.isConnected)return;
+  more.remove();const items=arr(data.items);
+  for(const x of items){box.append(post20(x));before=x.id}
+  if(!box.childElementCount)box.append(card(h(opts.filter==='friends'?'Подпишитесь на друзей':'Здесь пока нет записей'),opts.filter==='friends'?btn('Найти участников',()=>move('people')):sm('Здесь появятся публикации участников Beta.')));
+  if(items.length===5)box.append(more)
+ }
+ box.append(more);queueMicrotask(()=>{if(box.isConnected)more.click()});return box
+}
+function feed20(){
+ const tabs=node('div','tabs20');
+ for(const [k,v] of [['friends','Друзья'],['all','Для вас'],['saved','Сохранённые']])tabs.append(btn(v,()=>{filter20=k;linked20=null;draw()},!linked20&&filter20===k?'on':''));
+ return div(tabs,btn(row(portrait(state.id),sm('Что нового?'),icon('write')),()=>compose20(),'composer20'),linked20&&btn('Все записи',()=>{linked20=null;draw()}),stream20(linked20?{id:linked20}:{filter:filter20}))
+}
+function profile20(){
+ const id=selected20||state.id,x=who(id),self=id===state.id,counts=state.counts?.[id]||[0,0],sub=arr(state.following).includes(id);
+ const top=node('section','bio20 '+(x.cover||'polar'),node('div','mount20'),self?btn(portrait(id),editPhoto,'photoButton'):portrait(id),h(name20(id)),sm(nickname(id)),x.duty&&node('span','rank20',x.duty),x.about&&p(x.about),x.track&&sm('♫ '+x.track),x.bday&&sm('День рождения · '+x.bday.split('-').reverse().join('.')),x.last&&sm('Был в Beta · '+date(x.last)));
+ const stats=node('div','stats20');
+ function stat(n,title,fn){stats.append(btn(div(b(String(n)),sm(title)),fn,'plain20'))}
+ if(self)stat(arr(state.following).length,'Подписки',()=>{const l=arr(state.following),d=pop20('Подписки',l.length?div(...l.map(v=>btn(name20(v),()=>{d.close();profileOf(v)}))):sm('Пока нет подписок'),btn('Все участники',()=>{d.close();move('people')}))});
+ stat(counts[1],'Фото',()=>pop20('Фотографии',stream20({target:id,filter:'photos'})));stat(counts[0],'Записи',()=>pop20('Записи',stream20({target:id})));
+ top.append(stats);
+ if(self)top.append(btn('Изменить профиль',()=>move('edit')));
+ else top.append(row(primary(sub?'Отписаться':'Подписаться',()=>act('social20',{kind:'follow',target:id,on:!sub})),btn('Написать',()=>dm20(id))),blockBtn19(id));
+ const gifts=arr(state.gifts).filter(g=>g.owner===id),grid=node('div','gifts20');
+ for(const g of gifts){const name=giftName19(g.id);grid.append(btn(Array.from(name)[0],()=>pop20('Коллекция',p(name)),'gift20'));grid.lastChild.setAttribute('aria-label',name)}
+ const collection=card(between(h(self?'Мои подарки':'Подарки'),mini('Магазин',()=>move('shop'))),gifts.length?grid:sm('Здесь появится коллекция подарков.'));
+ const gallery=node('div','gifts20');
+ if(counts[1])social('feed',{target:id,filter:'photos'}).then(d=>arr(d.items).forEach(o=>gallery.append(btn(img20(o.photo),()=>pop20('Фотография',img20(o.photo),p(o.body)),'plain20')))).catch(()=>gallery.append(sm('Фото недоступны')));
+ return div(top,collection,card(h('Фотографии'),counts[1]?gallery:sm('Здесь появятся фотографии из записей.'),self&&btn('Добавить запись',()=>compose20())),card(h('Достижения'),level19(x),xp19(x)>=200&&b('🏆 Зимний чемпион'),gifts.length>0&&b('🎁 Коллекционер'),x.tree?.length>=6&&b('🎄 Декоратор')),btn('Все участники',()=>move('people')),stream20({target:id}))
+}
+function gallery20(content){
+ const challenge=challenges19(),hero=content.children[0],rank=content.children[1],duel=challenge.querySelectorAll('details')[1];
+ const tiles=div(),podium=node('div','gifts20');
+ const tile=(title,sub,n,fn)=>tiles.append(btn(div(h(title),node('span','play20',sub)),fn,'tile20 t'+n));
+ tile('Снежная гонка','▶  Играть',0,race);
+ tile('Crash','На основном сайте ↗',1,()=>{const a=node('a','','Перейти в Telepuz ↗');a.href='../';a.target='_blank';a.rel='noopener';pop20('Crash',p('Откройте «Игры» в основной версии. Там свой баланс снежков.'),a)});
+ tile('Снежная дуэль','▶  Играть',2,()=>{duel.open=true;duel.scrollIntoView({block:'center'})});
+ arr(state.best).slice(0,3).forEach((v,i)=>podium.append(btn(div(portrait(v.uid),sm(['🥇','🥈','🥉'][i]+' '+name20(v.uid)),b(v.points+' очк.')),()=>profileOf(v.uid))));
+ content.prepend(between(btn('❄ '+state.snow+'  ＋',()=>move('shop')),btn('☆ '+state.stars+'  ＋',()=>move('premium'))),tiles,card(h('Топ недели'),podium.childElementCount?podium:sm('Завершите первый заезд недели.')));
+ hero.after(challenge)
+}
+
 boot();
-setInterval(async()=>{if(state&&!document.hidden&&tab!=='chat'&&!refreshing&&!pending){refreshing=true;try{await refresh(false)}finally{refreshing=false}}},30000);
+setInterval(async()=>{if(state&&!document.hidden&&tab!=='chat'&&tab!=='inbox'&&!refreshing&&!pending){refreshing=true;try{await refresh(false)}finally{refreshing=false}}},30000);
