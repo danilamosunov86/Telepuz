@@ -1,19 +1,13 @@
-name: Telepuz Android APK
+name: Pixel 5 preview
 on:
-  workflow_dispatch:
   push:
-    branches: [main]
-    paths:
-      - 'android/**'
-      - 'IMG_0755.png'
-      - 'sw.js'
-      - '.github/workflows/android.yml'
+    branches: [preview-pixel5-c36fca3]
 permissions:
   contents: read
 jobs:
-  build:
+  preview:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,31 +16,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Test navigation and build both variants
-        working-directory: android
+      - run: cd android && bash build-sdk.sh
+      - name: Capture Android screens
         run: |
-          javac -d "$RUNNER_TEMP" app/src/main/java/com/telepuz/app/Site.java tests/SiteTest.java
-          java -ea -cp "$RUNNER_TEMP" com.telepuz.app.SiteTest
-          bash build-sdk.sh
-          tools="$ANDROID_HOME/build-tools/35.0.0"
-          "$tools/apksigner" verify --verbose ../out/Telepuz-test.apk
-          "$tools/aapt" dump badging ../out/Telepuz-test.apk > "$RUNNER_TEMP/manifest.txt"
-          grep -F "package: name='com.telepuz.app'" "$RUNNER_TEMP/manifest.txt"
-          grep -F "application-label:'Telepuz'" "$RUNNER_TEMP/manifest.txt"
-          grep -F 'android.permission.CAMERA' "$RUNNER_TEMP/manifest.txt"
-          grep -F 'android.permission.RECORD_AUDIO' "$RUNNER_TEMP/manifest.txt"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Telepuz-test
-          path: out/Telepuz-test.apk
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Telepuz-unsigned
-          path: out/Telepuz-unsigned.apk
-          if-no-files-found: error
-      - name: Boot Android and check the live login screen
-        run: |
+          mkdir -p shots
+          capture(){
+            adb exec-out screencap -p > shots/$1.png
+            echo "SHOT_START_$1"
+            base64 -w 2000 shots/$1.png
+            echo "SHOT_END_$1"
+          }
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libxcomposite1 libxcursor1 libxi6 libxrandr2 libxtst6 libxkbcommon0 libasound2t64 libgl1
           sudo chgrp "$(id -gn)" /dev/kvm
@@ -76,64 +55,58 @@ jobs:
           done
           adb devices
           adb shell input keyevent 82
-          fixture=$(mktemp -d)
-          cp -r android IMG_0755.png "$fixture/"
-          (
-            cd "$fixture/android"
-            cp tests/AlertTest.java app/src/main/java/com/telepuz/app/
-            sed -i '/<application/i\    <instrumentation android:name="com.telepuz.app.AlertTest" android:targetPackage="com.telepuz.app"/>' app/src/main/AndroidManifest.xml
-            bash build-sdk.sh
-          )
-          adb install "$fixture/out/Telepuz-test.apk"
-          adb shell pm grant com.telepuz.app android.permission.POST_NOTIFICATIONS
-          adb shell am instrument -w com.telepuz.app/.AlertTest | tee "$fixture/results"
-          grep -F 'BACKGROUND_ALERTS_OK' "$fixture/results"
-          adb uninstall com.telepuz.app
+
           adb install out/Telepuz-test.apk
-          curl -sS -o /dev/null -w 'Site HTTP %{http_code}\\n' https://danilamosunov86.github.io/Telepuz/
+          adb shell pm grant com.telepuz.app android.permission.POST_NOTIFICATIONS
           adb shell settings put global private_dns_mode off
-          for i in {1..15}; do
-            if adb shell ping -c 1 -W 1 danilamosunov86.github.io | grep -q PING; then break; fi
-            sleep 2
-          done
-          adb shell ping -c 1 -W 1 danilamosunov86.github.io || true
           adb shell am start -W -n com.telepuz.app/.MainActivity
-          version=$(grep -oE 'Telepuz [0-9]+\.[0-9]+\.[0-9]+' index.html | head -1)
-          echo "Checking $version"
-          for i in {1..20}; do
-            sleep 3
-            adb shell uiautomator dump /sdcard/screen.xml || continue
-            adb exec-out cat /sdcard/screen.xml > "$RUNNER_TEMP/screen.xml"
-            if grep -Fq 'ПОВТОРИТЬ' "$RUNNER_TEMP/screen.xml"; then
-              adb shell am force-stop com.telepuz.app
-              adb shell am start -W -n com.telepuz.app/.MainActivity
-            fi
-            if grep -Fq 'Войти' "$RUNNER_TEMP/screen.xml" && grep -Fq "$version" "$RUNNER_TEMP/screen.xml"; then exit 0; fi
-          done
-          head -c 2500 "$RUNNER_TEMP/screen.xml" || true
-          adb logcat -d -s AndroidRuntime:E chromium:E Telepuz:W
-          exit 1
-      - name: Sign release if a permanent key is configured
-        if: github.ref == 'refs/heads/main'
-        env:
-          KEYSTORE_B64: ${{ secrets.TELEPUZ_KEYSTORE_B64 }}
-          STORE_PASSWORD: ${{ secrets.TELEPUZ_STORE_PASSWORD }}
-        run: |
-          if [[ -z "$KEYSTORE_B64" && -z "$STORE_PASSWORD" ]]; then
-            echo "::notice::No release key configured. Use android/sign.sh locally."
-            exit 0
-          fi
-          umask 077
-          key=$(mktemp)
-          trap 'rm -f "$key"' EXIT
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$key"
-          tools="$ANDROID_HOME/build-tools/35.0.0"
-          "$tools/apksigner" sign --ks "$key" --ks-key-alias telepuz --ks-pass env:STORE_PASSWORD --out out/Telepuz.apk out/Telepuz-unsigned.apk
-          "$tools/apksigner" verify --verbose --print-certs out/Telepuz.apk
-          echo "SIGNED=true" >> "$GITHUB_ENV"
+          sleep 5
+          capture opening
+          sleep 29
+          capture login
+          adb uninstall com.telepuz.app
+          cd android
+          mkdir -p demo
+          cp ../index.html demo/
+          cat > demo/mock.js <<'MOCK'
+          localStorage.setItem("telepuz-film-0.20.0","1");
+          const previewPeople=[['Аня','Увидимся на катке в шесть?'],['Максим','Фото уже в ленте!'],['София','Давай созвонимся вечером'],['Илья','Спасибо за подарок!'],['Лиза','Отличная идея'],['Артём','До завтра!']].map(([name,preview],i)=>({id:'person'+i,name,preview,username:'friend'+i,premium:i===1,last_seen:new Date().toISOString()}));
+          window.supabase={createClient:()=>({
+          auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{user:{id:'demo'}}}})},
+          rpc:async n=>({data:n==='telepuz_inbox'?previewPeople:n==='telepuz_social20'?{items:[{id:2,uid:'person1',name:'Максим',username:'max',created:new Date().toISOString(),body:'Первый снег! Кто сегодня на каток? ⛸️',likes:12,replies:3,liked:true},{id:1,uid:'person0',name:'Аня',username:'anya',created:new Date(Date.now()-3600000).toISOString(),body:'Привет, Telepuz! 💜',likes:7,replies:2,following:true}]}:null}),
+          from(t){return new Proxy({}, {get:(_,k)=>k==='then'?(resolve=>resolve({data:t==='profiles'?previewPeople:t==='messages'?[{sender:'person0',id:1},{sender:'person0',id:2}]:t==='stories'?[{owner:'person0',id:1},{owner:'person1',id:2}]:[]})):k==='maybeSingle'?async()=>({data:{id:'demo',name:'Данила',username:'demo',premium:true}}):()=>this.from(t)})}
+          })};
+          setInterval(()=>{if(document.querySelector('#nav button')&&document.querySelector('.inbox20')&&!window.demoReady){window.demoReady=true;setTimeout(()=>document.querySelector('#nav button:nth-child(2)')?.click(),11500)}},250);
+          MOCK
+          sed -i 's|--version-name 1.0.0|--version-name 1.0.0 -A demo|' build-sdk.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/java/com/telepuz/app/MainActivity.java')
+          key='web.setWebViewClient(new WebViewClient() {'
+          p.write_text(p.read_text().replace(key,key+"""
+              @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                String url=request.getUrl().toString();
+                try {
+                  if(url.equals(Site.HOME)) return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));
+                  if(url.contains("supabase-2.49.4.js")) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open("mock.js"));
+                  if(url.endsWith("IMG_0755.png")) return null;
+                }catch(Exception e){throw new RuntimeException(e);}
+                return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));
+              }
+          """))
+          PY
+          bash build-sdk.sh
+          cd ..
+          adb install out/Telepuz-test.apk
+          adb shell pm grant com.telepuz.app android.permission.POST_NOTIFICATIONS
+          adb shell am start -W -n com.telepuz.app/.MainActivity
+          sleep 7
+          capture chats
+          sleep 10
+          capture feed
       - uses: actions/upload-artifact@v4
-        if: env.SIGNED == 'true'
+        if: always()
         with:
-          name: Telepuz-release
-          path: out/Telepuz.apk
-          if-no-files-found: error
+          name: pixel5
+          path: shots
+          retention-days: 1
