@@ -356,7 +356,14 @@ with sync_playwright() as pw:
       }
       api.rpc=(name,p)=>name==='winter'?{abortSignal:()=>mockWinter(name,p)}:rpc(name,p);
     }""")
-    w.get_by_role('button',name='Настройки',exact=True).click()
+    w.evaluate("""()=>{const old=api.rpc;window.wall=[];api.rpc=async(n,p)=>{if(n!=='telepuz_social20')return old(n,p);if(p.op==='post')wall.push({uid:me.id,body:p.a.body,created:new Date(),id:1,likes:0,replies:0,name:'Test'});return {data:{items:wall}}}}""")
+    w.locator('#nav').get_by_role('button',name='Лента',exact=True).click()
+    w.get_by_placeholder('Что нового?').fill('Новая запись 20')
+    w.get_by_role('button',name='Опубликовать',exact=True).click()
+    w.get_by_text('Новая запись 20',exact=True).wait_for()
+    w.get_by_role('button',name='♡ 0',exact=True).click()
+    w.get_by_text('♥ 1',exact=True).wait_for()
+    w.locator('#nav').get_by_role('button',name='Профиль',exact=True).click()
     w.get_by_role('button',name='❄ Кошелёк и подарки',exact=True).click()
     wallet=w.locator('#winter-wallet')
     def tap(name):
@@ -423,7 +430,7 @@ with sync_playwright() as pw:
     ctx.set_offline(True)
     page.reload(wait_until='domcontentloaded')
     page.get_by_text('Вход в Telepuz',exact=True).wait_for()
-    assert page.evaluate("async()=> (await (await caches.open('telepuz-shell-0.19.0')).keys()).length") == 2
+    assert page.evaluate("async()=> (await (await caches.open('telepuz-shell-0.20.0')).keys()).length") == 2
     ctx.close()
     server.shutdown()
     print('Offline shell and SDK loaded without caching user data')
